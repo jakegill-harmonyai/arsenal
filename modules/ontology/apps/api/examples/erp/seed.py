@@ -312,9 +312,11 @@ def seed(runner: Runner, *, widen_existing: bool = False) -> None:
 def publish(url: str) -> None:
     """Leave each installed publication alone on subsequent runs."""
     root = url.rstrip("/") + "/ontology"
+    # The active model decides between the SQL and typed versions, so an older volume keeps what it has.
+    version = request(f"{root}/object-types")["ProductionLot"]["pipeline"].partition("@")[2]
     for filename in ["lots", "observations", "quality", "production", "gauges", "lot_gauges"]:
         body = yaml.safe_load((HERE / f"{filename}.yaml").read_text())
-        target = body["pipeline"]
+        target = body["pipeline"] = body["pipeline"].partition("@")[0] + "@" + version
         try:
             with urlopen(f"{root}/publications/{target}", timeout=10):
                 print(f"Preserving {target}")

@@ -9,18 +9,19 @@ from fastmcp.dependencies import Depends as Inject
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
-from ontology.model import Snapshot
+from ontology.model import Run, Snapshot
 from src.lib.db.pagination import Page, get_before_id, to_page
 from src.lib.db.session import DbSession, release_db_connection
 from src.models.ontology.model import OntologyBinding, OntologyRun
 from src.models.ontology.registry import OntologyRunKind, OntologyRunStatus
-from src.schemas.ontology.run import ReplayWrite, RunDetailRead, RunRead, RunWrite
+from src.schemas.ontology.run import ReplayWrite, RowsRead, RunDetailRead, RunRead, RunWrite
 from src.services.ontology.binding.service import BindingService, BindingServiceDep
 from src.services.ontology.catalog.service import CatalogService, CatalogServiceDep
 from src.services.ontology.management.store import active_id
 from src.services.ontology.pipeline.catalog import require_active
 from src.services.ontology.publication.pins import current_pins
 from src.services.ontology.refresh.policy import RefreshPolicyService, RefreshPolicyServiceDep
+from src.services.ontology.run.preview import query_step
 from src.services.ontology.run.queue import enqueue
 from src.services.ontology.run.sources import run_detail
 
@@ -48,6 +49,25 @@ class RunService:
         fingerprint = json.dumps(["runs", self.name, pipeline, status])
         rows = self._query_runs(pipeline, status, get_before_id(cursor, fingerprint), limit + 1)
         return to_page([RunRead.model_validate(row) for row in rows], limit, fingerprint)
+
+    def get_step_rows(self, run_id: int, step: str, limit: int) -> RowsRead:
+        '''Show how a successful run produced its output without rereading newer source data.'''
+        row = self._query_run(run_id)
+        if row.status != OntologyRunStatus.SUCCEEDED:
+            raise HTTPException(409, "Only a successful run can be previewed")
+        binding, definition, _ = self.bindings.get_binding_definition(row.binding_id)
+        run = Run(
+            id=str(row.id),
+            pipeline=definition,
+            binding=binding,
+            runtime=row.runtime,
+            engine=row.runtime_config["engine"],
+            engine_version=row.engine_version or "unknown",
+            catalog=self.name,
+            inputs=row.inputs,
+        )
+        release_db_connection(self.db_session)
+        return query_step(self.catalog.installation.catalog, run_id, run, step, limit)
 
     def append_run(self, body: RunWrite) -> RunDetailRead:
         return self._append_run_queued(body.binding_id, body.request_id, OntologyRunKind(body.kind))

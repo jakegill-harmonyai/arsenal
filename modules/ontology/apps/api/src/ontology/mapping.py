@@ -3,7 +3,7 @@
 from .engines import Engine
 from .incremental import PriorResult, recompute
 from .model import QueryPlan, Relation, Run, Source
-from .relational import render
+from .relational import render, render_counts
 
 
 class Mapping:
@@ -49,8 +49,8 @@ class Mapping:
         if duplicate:
             raise ValueError(f"{name} key {duplicate}: duplicate key or ambiguous lookup")
 
-    def execute(self, run: Run, columns: dict[str, list[str]], target: str, prior: PriorResult | None = None) -> int | None:
-        '''Check parent references and distinguish missing optional inputs from empty ones.'''
+    def load(self, run: Run, columns: dict[str, list[str]], *, validate: bool = True) -> None:
+        '''Create one view per input and distinguish missing optional inputs from empty ones.'''
         for i, (table, names) in enumerate(columns.items()):
             self.raw[table] = f"_raw{i}"
             self.engine.scan(self.raw[table], run.inputs[table], names)
@@ -73,11 +73,23 @@ class Mapping:
                 continue
             mapped = "_mapped_" + name
             self.engine.view(mapped, self.select(source))
-            self.validate(mapped, spec, source)
+            if validate:
+                self.validate(mapped, spec, source)
             fields = ", ".join(map(self.q, spec.fields))
             self.engine.view(name, f"SELECT {fields} FROM {mapped}")
         self.engine.view("availability", f"SELECT {', '.join(availability)}")
 
+    def count(self, run: Run) -> dict[str, int]:
+        '''Report the size of every mapped input and typed step from one query.'''
+        plan = run.pipeline.query if isinstance(run.pipeline.query, QueryPlan) else None
+        mapped = [name for name in run.pipeline.inputs if name in run.binding.sources]
+        names, query = render_counts(plan, mapped, run.pipeline.inputs, self.engine.dialect)
+        return dict(zip(names, self.engine.first(query), strict=True))
+
+    def execute(self, run: Run, columns: dict[str, list[str]], target: str, prior: PriorResult | None = None) -> int | None:
+        '''Check parent references before running the query.'''
+        self.load(run, columns)
+        inputs = run.pipeline.inputs
         for name, spec in inputs.items():
             for parent, foreign in spec.references.items():
                 match = " AND ".join(

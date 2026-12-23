@@ -1,5 +1,7 @@
 '''Validate a pinned run and leave publication to the caller.'''
 
+import logging
+
 from pyiceberg.catalog import Catalog
 from pyiceberg.exceptions import NoSuchTableError
 
@@ -8,6 +10,8 @@ from .iceberg import pin, projection, resolve, validate_output
 from .incremental import PriorResult, difference
 from .mapping import Mapping
 from .model import DuckDB, Run, Snapshot, Spark
+
+logger = logging.getLogger(__name__)
 
 
 def execute_run(
@@ -58,5 +62,10 @@ def execute_run(
             for left, right in (("_expected", "_candidate"), ("_candidate", "_expected")):
                 if engine.first(f"SELECT 1 FROM ({difference(left, right, fields)}) mismatch LIMIT 1"):
                     raise ValueError("Full replay differs from the incremental result")
+        try:
+            run.rows = mapping.count(run)
+        except Exception:
+            # The validated output stands on its own. These figures only annotate the graph.
+            logger.warning("Row counts unavailable for run %s", run.id, exc_info=True)
     run.output = output
     return affected

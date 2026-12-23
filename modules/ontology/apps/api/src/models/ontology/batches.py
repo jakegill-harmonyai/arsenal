@@ -37,3 +37,13 @@ class PartialRefresh(Base):
     run_id: Mapped[int] = mapped_column(ForeignKey("ontology_runs.id"), primary_key=True)
     base_run_id: Mapped[int] = mapped_column(ForeignKey("ontology_runs.id"))
     affected_keys: Mapped[int] = mapped_column(BigInteger)
+
+
+class RunStep(Base):
+    """Rows produced by each input and typed step of a successful run."""
+
+    __tablename__ = "ontology_run_steps"
+
+    run_id: Mapped[int] = mapped_column(ForeignKey("ontology_runs.id"), primary_key=True)
+    node: Mapped[str] = mapped_column(primary_key=True)
+    rows: Mapped[int] = mapped_column(BigInteger)

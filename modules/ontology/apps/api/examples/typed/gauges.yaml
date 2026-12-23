@@ -1,0 +1,21 @@
+name: gauges
+version: 2
+# Declare Spark after the live cross-engine check covers these steps.
+engines: [duckdb]
+interface: Gauge@1
+inputs:
+  readings:
+    key: [reading_id]
+    fields: {reading_id: string, gauge_id: string, instrument: string}
+query:
+  steps:
+    - id: distinct_gauges
+      operation: project
+      input: readings
+      fields: [ref, label, instrument]
+      source: {ref: gauge_id, label: gauge_id}
+      distinct: true
+  output: distinct_gauges
+output:
+  key: [ref]
+  fields: {ref: string, label: string, instrument: string}

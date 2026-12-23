@@ -421,7 +421,15 @@ class Group(BaseModel):
     input: str
     operation: Literal['group']
     by: list[str]
-    count: str
+    count: str | None = None
+    aggregates: dict[str, GroupAggregate] | None = None
+
+
+class GroupAggregate(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    op: Literal['count', 'sum']
+    field: str
+    requires: list[str] = []
 
 
 class GroupRead(BaseModel):
@@ -543,6 +551,7 @@ class Join(BaseModel):
     right: str
     match: dict[str, str]
     columns: dict[str, str]
+    kind: Literal['inner', 'left'] = 'inner'
 
 
 class Length(BaseModel):
@@ -832,6 +841,7 @@ class PipelineRead(BaseModel):
     retired: bool
     bindings: list[int]
     dependents: list[str]
+    steps: dict[str, StepRead] | None = None
 
 
 class PipelineReadiness(BaseModel):
@@ -888,6 +898,7 @@ class Project(BaseModel):
     operation: Literal['project']
     fields: list[str]
     distinct: bool = False
+    source: dict[str, str] | None = None
 
 
 class Property(BaseModel):
@@ -1187,6 +1198,7 @@ class RunDetailRead(BaseModel):
     inputs: dict[str, SnapshotRead]
     extractions: dict[str, int] | None = None
     source_semantics: dict[str, PinnedSource] | None = None
+    rows: dict[str, int] | None = None
     output: SnapshotRead | None
     engine: str
     pipeline: str
@@ -1315,6 +1327,14 @@ class StagedFile(BaseModel):
     sync: str
     sha256: str
     size: int
+
+
+class StepRead(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    fields: dict[str, str]
+    nullable: list[str]
+    key: list[str] | None
+    lineage: dict[str, list[str]]
 
 
 class SyncRead(BaseModel):
@@ -1633,6 +1653,9 @@ class Client(Transport):
 
     def get_run_rows(self, *, run_id: int, limit: int | None = None) -> RowsRead:
         return self.request("GET", f'/ontology/runs/{segment(run_id)}/rows', {"limit": limit}, RowsRead)
+
+    def get_step_rows(self, *, run_id: int, step: str, limit: int | None = None) -> RowsRead:
+        return self.request("GET", f'/ontology/runs/{segment(run_id)}/steps/{segment(step)}/rows', {"limit": limit}, RowsRead)
 
     def get_datasets(self) -> list[DatasetRead]:
         return self.request("GET", '/ontology/publications', {}, list[DatasetRead])

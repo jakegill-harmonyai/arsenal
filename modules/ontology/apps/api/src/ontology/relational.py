@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from .model import Convert, ConvertUnit, Filter, Group, Input, Join, Project, QueryPlan
+from .model import Convert, ConvertUnit, Filter, Group, GroupAggregate, Input, Join, Project, QueryPlan
 
 OPERATORS = {"eq": "=", "ne": "<>", "lt": "<", "lte": "<=", "gt": ">", "gte": ">="}
 
@@ -44,8 +44,10 @@ LOCAL_SQL = SQLDialect('"', "VARCHAR", "TIMESTAMPTZ")
 DISTRIBUTED_SQL = SparkSQL("`", "STRING", "TIMESTAMP", "regexp_like", "raise_error")
 
 
-def render(plan: QueryPlan, inputs: dict[str, Input], dialect: SQLDialect, *, legacy: bool = False, aliases: dict[str, str] | None = None) -> str:
-    """Build named CTEs. Only the legacy catalog reader needs the old REPLACE spelling."""
+def _steps(
+    plan: QueryPlan, inputs: dict[str, Input], dialect: SQLDialect, *, legacy: bool = False, aliases: dict[str, str] | None = None
+) -> tuple[list[str], dict[str, str]]:
+    """Return one named CTE for each step and the relation holding every input or step."""
     types = {"int": "BIGINT", "string": dialect.string, "boolean": "BOOLEAN", "instant": dialect.timestamp}
     quote = dialect.quote
     aliases = aliases or {}
@@ -57,7 +59,8 @@ def render(plan: QueryPlan, inputs: dict[str, Input], dialect: SQLDialect, *, le
         names = fields[step.input]
         if isinstance(step, Project):
             names = step.fields
-            sql = f"SELECT {'DISTINCT ' if step.distinct else ''}{', '.join(map(quote, names))} FROM {source}"
+            columns = ", ".join(f"{quote(step.source[n])} AS {quote(n)}" if n in step.source else quote(n) for n in names)
+            sql = f"SELECT {'DISTINCT ' if step.distinct else ''}{columns} FROM {source}"
         elif isinstance(step, (Convert, ConvertUnit)):
             col = quote(step.field)
             if isinstance(step, ConvertUnit):
@@ -80,14 +83,48 @@ def render(plan: QueryPlan, inputs: dict[str, Input], dialect: SQLDialect, *, le
             names = [*names, *sorted(step.columns)]
             selected = ["l.*", *(f"r.{quote(field)} AS {quote(alias)}" for alias, field in sorted(step.columns.items()))]
             on = " AND ".join(f"l.{quote(k)} = r.{quote(v)}" for k, v in sorted(step.match.items()))
-            sql = f"SELECT {', '.join(selected)} FROM {source} l JOIN {sources[step.right]} r ON {on}"
+            join = "LEFT JOIN" if step.kind == "left" else "JOIN"
+            sql = f"SELECT {', '.join(selected)} FROM {source} l {join} {sources[step.right]} r ON {on}"
         elif isinstance(step, Group):
-            names = [*step.by, step.count]
+            names = [*step.by, *([step.count] if step.count else []), *sorted(step.aggregates)]
             columns = ", ".join(map(quote, step.by))
-            sql = f"SELECT {columns}, count(*) AS {quote(step.count)} FROM {source} GROUP BY {columns}"
+            measures = [f"count(*) AS {quote(step.count)}"] if step.count else []
+            measures.extend(f"{_aggregate(rule, quote)} AS {quote(name)}" for name, rule in sorted(step.aggregates.items()))
+            sql = f"SELECT {columns}, {', '.join(measures)} FROM {source} GROUP BY {columns}"
         else:
             raise TypeError("Unsupported operation")
         fields[step.id] = names
         sources[step.id] = quote(f"_op_{index}")
         expressions.append(f"{sources[step.id]} AS ({sql})")
-    return f"WITH {', '.join(expressions)} SELECT * FROM {sources[plan.output]}"
+    return expressions, sources
+
+
+def _aggregate(rule: GroupAggregate, quote) -> str:
+    """An empty sum is zero. An absent optional input stays null because its value is unknown."""
+    value = f"count({quote(rule.field)})" if rule.op == "count" else f"CAST(coalesce(sum({quote(rule.field)}), 0) AS BIGINT)"
+    if not rule.requires:
+        return value
+    available = " AND ".join(f"(SELECT {quote(name)} FROM availability)" for name in rule.requires)
+    return f"CASE WHEN {available} THEN {value} END"
+
+
+def render(
+    plan: QueryPlan,
+    inputs: dict[str, Input],
+    dialect: SQLDialect,
+    *,
+    legacy: bool = False,
+    aliases: dict[str, str] | None = None,
+    step: str | None = None,
+) -> str:
+    """Build named CTEs up to the output or one selected step. Only the legacy catalog reader needs the old REPLACE spelling."""
+    expressions, sources = _steps(plan, inputs, dialect, legacy=legacy, aliases=aliases)
+    return f"WITH {', '.join(expressions)} SELECT * FROM {sources[step or plan.output]}"
+
+
+def render_counts(plan: QueryPlan | None, inputs: list[str], specs: dict[str, Input], dialect: SQLDialect) -> tuple[list[str], str]:
+    """Count the selected inputs and every step in a single query. Installed SQL has no steps to count."""
+    expressions, sources = _steps(plan, specs, dialect) if plan else ([], {name: dialect.quote(name) for name in specs})
+    names = [*inputs, *(step.id for step in plan.steps)] if plan else inputs
+    prefix = f"WITH {', '.join(expressions)} " if expressions else ""
+    return names, prefix + "SELECT " + ", ".join(f"(SELECT count(*) FROM {sources[name]})" for name in names)

@@ -212,6 +212,12 @@ def get_run_rows(run_id: int, publication_service: PublicationServiceDep, limit:
     return publication_service.get_run_rows(run_id, limit)
 
 
+@router.get("/runs/{run_id}/steps/{step}/rows")
+@inspect_tool
+def get_step_rows(run_id: int, step: str, run_service: RunServiceDep, limit: Annotated[int, Query(ge=1, le=25)] = 25) -> RowsRead:
+    return run_service.get_step_rows(run_id, step, limit)
+
+
 @router.get("/publications")
 def get_datasets(publication_service: PublicationServiceDep) -> list[DatasetRead]:
     return publication_service.get_datasets()

@@ -174,6 +174,21 @@ Pipeline authoring, schema inference and lineage work even with an empty runtime
 5. Inspect `GET /ontology/runs/{id}` for status, attempts, input snapshots, error, runtime and output. `GET /ontology/runs/{id}/rows` reads a successful result. Snapshot IDs are decimal strings on the wire. Use the latest successful refresh at `GET /ontology/publications/{pipeline}`. POST to its `/query` path for typed selection and aggregation. Pass `run_id` to pin historical reads. Check `truncated` on JSON results, use `/batch` for charts sharing a run, and `/extract` for [bounded Arrow results](apps/sdk/application/README.md#http-contract).
 6. POST to `/ontology/runs/{id}/cancel` to prevent publication. The running engine may finish its candidate. POST to `/ontology/runs/{id}/replay` with a new `request_id` and optionally a different `runtime`. Replays retain the original inputs and never replace the current publication. Keep the versioned pipeline installed for replay.
 
+### Inspect a step
+
+A successful run records how many rows each mapped input held and each typed step produced. `GET /ontology/runs/{id}` returns them in `rows`. Installed SQL reports its inputs only. Runs from before this feature omit the field. A counting failure is logged and never fails the run.
+
+`GET /ontology/runs/{id}/steps/{step}/rows?limit=25` computes sample rows from the exact snapshots the run used. It runs DuckDB inside the API, even for a Spark run, with fixed memory and thread limits.
+
+| Status | Meaning |
+| --- | --- |
+| 404 | The step does not exist, or the pipeline is installed SQL. |
+| 409 | The run has not succeeded, or a snapshot it used has expired. |
+| 413 | The pinned inputs exceed one million rows, or the step needs too much memory. |
+| 503, 504 | Two previews are already running, or this one took longer than 15 seconds. |
+
+Row counts use the new `ontology_run_steps` table. Start the upgraded API, which creates it, before the upgraded worker.
+
 A mapped object type uses a published pipeline that supplies a stable string reference and label. [Inspection](apps/api/examples/observations.yaml) requires an `Inspectable@1` subject. The installed link selects the concrete target. A lookup follows the latest valid publication of each object type. Use run-specific data for historical analysis. The navigation endpoint does not guarantee an atomic revision across different pipelines.
 
 ## Object links

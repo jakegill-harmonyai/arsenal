@@ -15,13 +15,13 @@ from src.models.ontology.population import PipelineDraft, PipelineVersion
 from src.models.ontology.values import PipelineUnits
 from src.schemas.ontology.catalog import PipelineDefinition
 from src.schemas.ontology.management import PipelineFinalization
-from src.schemas.ontology.pipeline import PipelineCheck, PipelineDraftEdit, PipelineDraftRead, PipelineRead, PipelineSpec
+from src.schemas.ontology.pipeline import PipelineCheck, PipelineDraftEdit, PipelineDraftRead, PipelineRead, PipelineSpec, StepRead
 from src.services.ontology.management.resolve import digest
 from src.services.ontology.management.store import active_id
 from src.services.ontology.management.values import load_units
 
 from .catalog import compile_stored, fingerprint, read_graph, save_graph, with_pipelines
-from .compiler import COMPILER, compile_spec
+from .compiler import COMPILER, analyze, compile_spec, installed_spec
 
 
 def read_draft(row: PipelineDraft) -> PipelineDraftRead:
@@ -142,12 +142,19 @@ class PipelineService:
             if row is None or deps:
                 raise HTTPException(409, deps or ["Installed pipelines are operator-managed"])
             row.retired = True
-        spec = read_graph(self.session, row) if row else None
-        lineage = compile_stored(self.session, row, spec)[1] if spec else None
+        spec = read_graph(self.session, row) if row else installed_spec(definition)
+        compiled = None
+        if spec:
+            compiled = compile_stored(self.session, row, spec) if row else analyze(spec, definition.version)
+        steps = compiled.steps if compiled else {}
         result = PipelineRead(
             definition=PipelineDefinition.from_model(definition, view.runtimes),
             spec=spec,
-            lineage=lineage,
+            lineage=compiled.lineage if compiled else None,
+            steps={
+                name: StepRead(fields=step.fields, nullable=sorted(step.nullable), key=step.key, lineage=step.lineage)
+                for name, step in steps.items()
+            },
             compiler=row.compiler if row else None,
             fingerprint=row.fingerprint if row else digest(definition.model_dump()),
             retired=bool(row and row.retired),

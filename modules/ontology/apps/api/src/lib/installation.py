@@ -16,6 +16,7 @@ from ontology.model import DuckDB, PipelineDefinition, Runtimes, Spark
 from src.lib.db.session import get_engine
 from src.schemas.ontology.catalog import LinkBinding, LinkType, ObjectType, OntologySeed, Registry
 from src.services.ontology.management.store import installed
+from src.services.ontology.pipeline.compiler import refuse_invalid_plan
 
 
 class Installation:
@@ -48,6 +49,7 @@ class Installation:
             pipeline_definition = PipelineDefinition.load(path.parent / filename)
             if pipeline_definition.identifier in self.pipeline_definitions:
                 raise ValueError(f"Duplicate pipeline {pipeline_definition.identifier}")
+            refuse_invalid_plan(pipeline_definition)
             self.pipeline_definitions[pipeline_definition.identifier] = pipeline_definition
         if seed:
             self.load_seed()

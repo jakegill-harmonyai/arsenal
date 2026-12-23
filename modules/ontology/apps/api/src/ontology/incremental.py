@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from .engines import Engine
-from .model import Convert, ConvertUnit, Filter, Group, Project, QueryPlan, Run, Snapshot
+from .model import Convert, ConvertUnit, Filter, Group, Join, Operation, Project, QueryPlan, Run, Snapshot
 from .relational import render
 
 
@@ -20,9 +20,18 @@ def difference(left: str, right: str, fields: str = "*") -> str:
     return f"SELECT {fields} FROM {left} EXCEPT ALL SELECT {fields} FROM {right}"
 
 
+def _requires_full_run(step: Operation) -> bool:
+    """Partial recomputation covers terminal counts, required joins and unrenamed columns only."""
+    if isinstance(step, Group):
+        return bool(step.aggregates) or step.count is None
+    return (isinstance(step, Join) and step.kind == "left") or (isinstance(step, Project) and bool(step.source))
+
+
 def eligible(run: Run) -> bool:
     plan = run.pipeline.query
     if not isinstance(plan, QueryPlan) or plan.output != plan.steps[-1].id:
+        return False
+    if any(_requires_full_run(step) for step in plan.steps):
         return False
     keys = run.pipeline.output.key
     if isinstance(plan.steps[-1], Group):

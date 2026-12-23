@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from ontology.engines import can_resubmit
 from ontology.incremental import PriorResult, eligible
 from ontology.model import Binding, Run, Snapshot
-from src.models.ontology.batches import PartialRefresh
+from src.models.ontology.batches import PartialRefresh, RunStep
 from src.models.ontology.model import OntologyRun
 from src.models.ontology.population import Selection
 from src.models.ontology.registry import OntologyRunKind, OntologyRunStatus
@@ -170,6 +170,7 @@ class RunAttemptService:
         if success and changed is not None:
             if affected is not None and attempt.prior:
                 self.db_session.add(PartialRefresh(run_id=attempt.run_id, base_run_id=attempt.prior.run_id, affected_keys=affected))
+            self.db_session.add_all(RunStep(run_id=attempt.run_id, node=node, rows=rows) for node, rows in attempt.manifest.rows.items())
             run = self.db_session.get(OntologyRun, attempt.run_id)
             if run.kind == OntologyRunKind.REFRESH and run.ontology_revision is not None:
                 self.db_session.execute(

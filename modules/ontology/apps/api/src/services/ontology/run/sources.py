@@ -6,7 +6,7 @@ from sqlalchemy import and_, insert, literal, select, tuple_
 from sqlalchemy.orm import Session
 
 from ontology.model import Snapshot
-from src.models.ontology.batches import ChangeBatch, PartialRefresh
+from src.models.ontology.batches import ChangeBatch, PartialRefresh, RunStep
 from src.models.ontology.extraction import ExtractionPart
 from src.models.ontology.model import OntologyRun, OntologySync, OntologySyncRun
 from src.models.ontology.sources import RunSource, SourceCoverage, SourceVersion
@@ -51,6 +51,7 @@ def run_detail(session: Session, run: OntologyRun) -> RunDetailRead:
         exports,
         batches,
         IncrementalRead.model_validate(partial) if partial else None,
+        dict(session.execute(select(RunStep.node, RunStep.rows).where(RunStep.run_id == run.id)).all()),
     )
 
 

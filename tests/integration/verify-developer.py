@@ -258,6 +258,12 @@ async def exercise(folder):
             assert counts(pinned) == {"open": 2, "resolved": 1}
             await asyncio.to_thread(chart, "reopen", refreshed.id)
             # A new client can still explain and replay the previous run after a correction.
+            step = await call(
+                "get_step_rows", run_id=original.id, step="clean", limit=3
+            )
+            assert {
+                row["exception_id"]: row["status"] for row in step["rows"]
+            } == expected
             replay = await call(
                 "append_replay", run_id=original.id, body={"request_id": str(uuid4())}
             )
@@ -276,7 +282,7 @@ async def exercise(folder):
                 == refreshed.id
             )
             print(
-                "Verified validation rows and non-publishing replay",
+                "Verified validation rows, step preview and non-publishing replay",
                 repeated.id,
                 flush=True,
             )

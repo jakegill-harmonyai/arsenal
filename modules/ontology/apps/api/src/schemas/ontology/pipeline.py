@@ -41,6 +41,15 @@ class PipelineCheck(Model):
     review_token: str | None
 
 
+class StepRead(Model):
+    """Columns inferred for one step. A null key means its rows may repeat."""
+
+    fields: dict[str, str]
+    nullable: list[str]
+    key: list[str] | None
+    lineage: dict[str, list[str]]
+
+
 class PipelineRead(Model):
     lineage: dict[str, list[str]] | None
     definition: PipelineDefinition
@@ -50,3 +59,4 @@ class PipelineRead(Model):
     retired: bool
     bindings: list[int]
     dependents: list[str]
+    steps: dict[str, StepRead] = Field(default_factory=dict)

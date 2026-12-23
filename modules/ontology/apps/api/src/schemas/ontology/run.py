@@ -63,6 +63,8 @@ class RunDetailRead(RunRead):
     inputs: dict[str, SnapshotRead]
     extractions: dict[str, int] = Field(default_factory=dict, exclude_if=lambda values: not values)
     source_semantics: dict[str, PinnedSource] = Field(default_factory=dict, exclude_if=lambda values: not values)
+    # Older runs and runs whose figures could not be read have no counts.
+    rows: dict[str, int] = Field(default_factory=dict, exclude_if=lambda values: not values)
     output: SnapshotRead | None
     engine: str
     pipeline: str
@@ -70,7 +72,7 @@ class RunDetailRead(RunRead):
     @classmethod
     def to_run_detail_read(
         cls, run: OntologyRun, sources: dict[str, PinnedSource], extractions: dict[str, int],
-        batches: dict[str, BatchPin], incremental: IncrementalRead | None,
+        batches: dict[str, BatchPin], incremental: IncrementalRead | None, rows: dict[str, int],
     ) -> "RunDetailRead":
         '''Each result identifies the pipeline, engine and source snapshots.'''
         return cls(
@@ -80,6 +82,7 @@ class RunDetailRead(RunRead):
             extractions=extractions,
             batches=batches,
             incremental=incremental,
+            rows=rows,
             engine=run.runtime_config["engine"],
             inputs={name: SnapshotRead.to_snapshot_read(Snapshot.model_validate(value)) for name, value in run.inputs.items()},
             output=SnapshotRead.to_snapshot_read(Snapshot.model_validate(run.output)) if run.output else None,

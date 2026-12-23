@@ -3627,6 +3627,69 @@
         }
       }
     },
+    "/ontology/runs/{run_id}/steps/{step}/rows": {
+      "get": {
+        "tags": [
+          "ontology"
+        ],
+        "summary": "Get Step Rows",
+        "operationId": "get_step_rows",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 25,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowsRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ontology/publications": {
       "get": {
         "tags": [
@@ -7313,10 +7376,29 @@
             "title": "By"
           },
           "count": {
-            "type": "string",
-            "maxLength": 63,
-            "pattern": "^[a-z][a-z0-9_]*$",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 63,
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Count"
+          },
+          "aggregates": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]*$": {
+                "$ref": "#/components/schemas/GroupAggregate"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 63
+            },
+            "type": "object",
+            "title": "Aggregates"
           }
         },
         "additionalProperties": false,
@@ -7325,10 +7407,44 @@
           "id",
           "input",
           "operation",
-          "by",
-          "count"
+          "by"
         ],
         "title": "Group"
+      },
+      "GroupAggregate": {
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ],
+            "title": "Op"
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Field"
+          },
+          "requires": {
+            "items": {
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "type": "array",
+            "title": "Requires"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "op",
+          "field"
+        ],
+        "title": "GroupAggregate",
+        "description": "Count present values or add integers. The result is null while a required optional input is absent."
       },
       "GroupRead": {
         "properties": {
@@ -8026,6 +8142,15 @@
             "type": "object",
             "minProperties": 1,
             "title": "Columns"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "inner",
+              "left"
+            ],
+            "title": "Kind",
+            "default": "inner"
           }
         },
         "additionalProperties": false,
@@ -8039,7 +8164,7 @@
           "columns"
         ],
         "title": "Join",
-        "description": "A required many-to-one join against a complete input key."
+        "description": "A many-to-one join against a complete key. A left join keeps rows without a match."
       },
       "Length": {
         "properties": {
@@ -9585,6 +9710,13 @@
             },
             "type": "array",
             "title": "Dependents"
+          },
+          "steps": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StepRead"
+            },
+            "type": "object",
+            "title": "Steps"
           }
         },
         "additionalProperties": false,
@@ -9915,6 +10047,20 @@
             "type": "boolean",
             "title": "Distinct",
             "default": false
+          },
+          "source": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]*$": {
+                "type": "string",
+                "maxLength": 63,
+                "pattern": "^[a-z][a-z0-9_]*$"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 63
+            },
+            "type": "object",
+            "title": "Source"
           }
         },
         "additionalProperties": false,
@@ -11767,6 +11913,13 @@
             "type": "object",
             "title": "Source Semantics"
           },
+          "rows": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Rows"
+          },
           "output": {
             "anyOf": [
               {
@@ -12648,6 +12801,58 @@
           "size"
         ],
         "title": "StagedFile"
+      },
+      "StepRead": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Fields"
+          },
+          "nullable": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Nullable"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "lineage": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Lineage"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fields",
+          "nullable",
+          "key",
+          "lineage"
+        ],
+        "title": "StepRead",
+        "description": "Columns inferred for one step. A null key means its rows may repeat."
       },
       "SyncRead": {
         "properties": {

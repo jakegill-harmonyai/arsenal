@@ -12,7 +12,7 @@ from src.services.ontology.ingestion.profiles import with_connections
 from src.services.ontology.management.resolve import digest
 from src.services.ontology.management.values import load_units
 
-from .compiler import COMPILER, compile_spec
+from .compiler import COMPILER, Compiled, analyze
 
 LEGACY_COMPILER = "duckdb-v1"
 
@@ -73,14 +73,14 @@ def read_graph(session: Session, row: PipelineVersion) -> PipelineSpec:
     return PipelineSpec(name=row.name, inputs=inputs, steps=list(steps.values()), output=output)
 
 
-def compile_stored(session: Session, row: PipelineVersion, spec: PipelineSpec):
+def compile_stored(session: Session, row: PipelineVersion, spec: PipelineSpec) -> Compiled:
     registry = None
     if any(rel.units for rel in spec.inputs.values()):
         pin = session.get(PipelineUnits, row.id)
         if pin is None:
             raise ValueError(f"Missing unit registry for {row.identifier}")
         registry = load_units(session, pin.revision)
-    return compile_spec(spec, row.version, registry)
+    return analyze(spec, row.version, registry)
 
 
 def require_active(session: Session, catalog: str, definition):
@@ -108,7 +108,7 @@ def with_pipelines(session: Session, inventory):
             raise ValueError(f"Missing compiler for {name}")
         definition = inventory.managed_cache.get(cache_key)
         if definition is None:
-            definition, _ = compile_stored(session, row, read_graph(session, row))
+            definition = compile_stored(session, row, read_graph(session, row)).definition
             if row.compiler == LEGACY_COMPILER:
                 # Reconstruct the original bytes for immutable bindings, model fingerprints and replay.
                 sql = render(definition.query, definition.inputs, LOCAL_SQL, legacy=True)

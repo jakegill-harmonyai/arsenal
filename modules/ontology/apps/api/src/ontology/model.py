@@ -72,6 +72,8 @@ class Project(Step):
     operation: Literal["project"]
     fields: list[Name] = Field(min_length=1)
     distinct: bool = False
+    # An output column copies the same name from upstream unless it names another source.
+    source: dict[Name, Name] = Field(default_factory=dict, exclude_if=lambda value: not value)
 
 
 class Convert(Step):
@@ -101,18 +103,34 @@ class Filter(Step):
 
 
 class Join(Step):
-    """A required many-to-one join against a complete input key."""
+    """A many-to-one join against a complete key. A left join keeps rows without a match."""
 
     operation: Literal["join"]
     right: Name
     match: dict[Name, Name] = Field(min_length=1)
     columns: dict[Name, Name] = Field(min_length=1)
+    kind: Literal["inner", "left"] = Field(default="inner", exclude_if=lambda value: value == "inner")
+
+
+class GroupAggregate(Model):
+    """Count present values or add integers. The result is null while a required optional input is absent."""
+
+    op: Literal["count", "sum"]
+    field: Name
+    requires: list[Name] = Field(default_factory=list, exclude_if=lambda value: not value)
 
 
 class Group(Step):
     operation: Literal["group"]
     by: list[Name] = Field(min_length=1)
-    count: Name
+    count: Name | None = Field(default=None, exclude_if=lambda value: value is None)
+    aggregates: dict[Name, GroupAggregate] = Field(default_factory=dict, exclude_if=lambda value: not value)
+
+    @model_validator(mode="after")
+    def validate_measures(self):
+        if self.count is None and not self.aggregates:
+            raise ValueError("group requires a count or an aggregate")
+        return self
 
 
 Operation = Annotated[Project | Convert | ConvertUnit | Filter | Join | Group, Field(discriminator="operation")]
@@ -279,3 +297,4 @@ class Run(Model):
     inputs: dict[str, Snapshot]
     output: Snapshot | None = None
     replay_of: str | None = None
+    rows: dict[str, int] = Field(default_factory=dict, exclude_if=lambda value: not value)

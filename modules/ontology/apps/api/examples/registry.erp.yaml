@@ -1,4 +1,17 @@
-pipeline_definitions: [inspections.yaml, subjects.yaml, observations.yaml, production_plan.yaml, gauges.yaml, lot_gauges.yaml]
+# The SQL versions stay installed for bindings and replays in existing volumes. A fresh demo publishes the typed ones.
+pipeline_definitions:
+  - inspections.yaml
+  - subjects.yaml
+  - observations.yaml
+  - production_plan.yaml
+  - gauges.yaml
+  - lot_gauges.yaml
+  - typed/failures_by_site.yaml
+  - typed/subjects.yaml
+  - typed/observations.yaml
+  - typed/production_plan.yaml
+  - typed/gauges.yaml
+  - typed/lot_gauges.yaml
 runtimes: runtimes.yaml
 tables: []
 connections:
@@ -18,12 +31,12 @@ connections:
       inspection_results: {format: csv}
       shifts: {format: xlsx, sheet: Shifts}
 types:
-  ProductionLot: {pipeline: subjects@1}
-  Inspection: {pipeline: observations@1, targets: {subject: ProductionLot}, inverses: {subject: inspections}}
-  Gauge: {pipeline: gauges@1}
+  ProductionLot: {pipeline: subjects@2}
+  Inspection: {pipeline: observations@2, targets: {subject: ProductionLot}, inverses: {subject: inspections}}
+  Gauge: {pipeline: gauges@2}
 links:
   InspectedWith:
-    pipeline: lot_gauges@1
+    pipeline: lot_gauges@2
     source: ProductionLot
     target: Gauge
     source_field: lot_ref
