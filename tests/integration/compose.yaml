@@ -1,0 +1,89 @@
+# A disposable workspace with the same manifest discovery and proxy as a spoke.
+x-database: &database
+  image: postgres:18.7
+  tmpfs: [/var/lib/postgresql]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_USER"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+
+x-ontology: &ontology
+  image: ${COMPOSE_PROJECT_NAME}-ontology:local
+  pull_policy: never
+  environment:
+    DATABASE_URL: postgresql://ontology:local-development@ontology-db:5432/ontology
+    ONTOLOGY_HOME: /data
+  volumes:
+    - warehouse:/data
+
+services:
+  shell:
+    build:
+      context: ../../shell
+      dockerfile: cmd/shell/Dockerfile
+    environment:
+      SHELL_WORKSPACE: ${SHELL_WORKSPACE:?Use the integration test runner}
+    ports:
+      - "127.0.0.1:${TEST_PORT:-0}:8080"
+    depends_on:
+      ontology-web: {condition: service_healthy}
+      registrar-web: {condition: service_healthy}
+
+  ontology-db:
+    <<: *database
+    environment:
+      POSTGRES_USER: ontology
+      POSTGRES_PASSWORD: local-development
+  ontology-api:
+    <<: *ontology
+    build: ../../ontology
+    depends_on:
+      ontology-db: {condition: service_healthy}
+  ontology-worker:
+    <<: *ontology
+    command: ["python", "-m", "src.worker"]
+    healthcheck:
+      disable: true
+    depends_on:
+      ontology-api: {condition: service_healthy}
+  ontology-web:
+    build:
+      context: ../../ontology/web
+      dockerfile: Dockerfile.hosted
+      additional_contexts:
+        shell: ../../shell
+    environment:
+      API_ORIGIN: http://ontology-api:8000
+    depends_on:
+      ontology-api: {condition: service_healthy}
+
+  registrar-db:
+    <<: *database
+    environment:
+      POSTGRES_USER: registrar
+      POSTGRES_PASSWORD: local-development
+  registrar-api:
+    build: ../../registrar
+    environment:
+      DATABASE_URL: postgresql://registrar:local-development@registrar-db:5432/registrar
+      ONTOLOGY_URL: http://ontology-api:8000
+    depends_on:
+      registrar-db: {condition: service_healthy}
+  registrar-web:
+    build:
+      context: ../../registrar/web
+      dockerfile: Dockerfile.hosted
+      additional_contexts:
+        shell: ../../shell
+    environment:
+      API_ORIGIN: http://registrar-api:8000
+    depends_on:
+      registrar-api: {condition: service_healthy}
+
+volumes:
+  warehouse:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=256m,uid=10001,gid=10001

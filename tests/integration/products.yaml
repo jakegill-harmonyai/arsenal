@@ -1,0 +1,73 @@
+# Optional consumers. Only their images and the two public SDK directories cross repositories.
+x-database: &database
+  image: postgres:18.7
+  tmpfs: [/var/lib/postgresql]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_USER"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+
+services:
+  shell:
+    depends_on:
+      analytics-web: {condition: service_healthy}
+      explorer-web: {condition: service_healthy}
+  analytics-db:
+    <<: *database
+    environment:
+      POSTGRES_USER: analytics
+      POSTGRES_PASSWORD: local-development
+  analytics-api:
+    build:
+      context: ${ANALYTICS_DIR}/apps/api
+      additional_contexts:
+        ontology-sdk: ../../ontology/sdk
+        analytics-ui: ${ANALYTICS_DIR}/apps/web
+    environment:
+      ANALYTICS_TIMEZONE: UTC
+      ONTOLOGY_URL: http://ontology-api:8000
+      ONTOLOGY_APPLICATION_ID: ${WORKSPACE_ANALYTICS_APPLICATION_ID:?Missing test registration}
+      DATABASE_URL: postgresql://analytics@analytics-db:5432/analytics
+      PGPASSWORD: local-development
+      OPENROUTER_KEY: ""
+    depends_on:
+      analytics-db: {condition: service_healthy}
+  analytics-web:
+    build:
+      context: ${ANALYTICS_DIR}/apps/web
+      dockerfile: Dockerfile.hosted
+      additional_contexts:
+        shell: ../../shell
+    environment:
+      API_ORIGIN: http://analytics-api:8000
+    depends_on:
+      analytics-api: {condition: service_healthy}
+  explorer-db:
+    <<: *database
+    environment:
+      POSTGRES_USER: explorer
+      POSTGRES_PASSWORD: local-development
+  explorer-api:
+    build:
+      context: ${EXPLORER_DIR}/apps/api
+      additional_contexts:
+        ontology-sdk: ../../ontology/sdk
+    environment:
+      ANALYTICS_TIMEZONE: UTC
+      ONTOLOGY_URL: http://ontology-api:8000
+      ONTOLOGY_APPLICATION_ID: ${WORKSPACE_EXPLORER_APPLICATION_ID:?Missing test registration}
+      DATABASE_URL: postgresql://explorer@explorer-db:5432/explorer
+      PGPASSWORD: local-development
+    depends_on:
+      explorer-db: {condition: service_healthy}
+  explorer-web:
+    build:
+      context: ${EXPLORER_DIR}/apps/web
+      dockerfile: Dockerfile.hosted
+      additional_contexts:
+        shell: ../../shell
+    environment:
+      API_ORIGIN: http://explorer-api:8000
+    depends_on:
+      explorer-api: {condition: service_healthy}

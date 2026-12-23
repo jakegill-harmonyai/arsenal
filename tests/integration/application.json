@@ -1,0 +1,69 @@
+{
+  "revision": "local-products-26",
+  "name": "Workspace",
+  "home": "/analytics/dashboards",
+  "products": [
+    {
+      "id": "analytics",
+      "version": "0.3.1",
+      "basePath": "/analytics",
+      "group": "Analytics",
+      "navigation": [
+        {
+          "route": "dashboards",
+          "label": "Dashboards",
+          "icon": "ChartNoAxesCombined"
+        },
+        {
+          "route": "reports",
+          "label": "Reports",
+          "icon": "FileText"
+        }
+      ]
+    },
+    {
+      "id": "explorer",
+      "version": "0.3.1",
+      "basePath": "/explorer",
+      "group": "Tools",
+      "navigation": [
+        {
+          "route": "chat",
+          "label": "AI Search",
+          "icon": "LayoutGrid"
+        }
+      ]
+    },
+    {
+      "id": "ontology",
+      "version": "0.3.14",
+      "basePath": "/ontology",
+      "group": "Data",
+      "navigation": [
+        {
+          "route": "ontology",
+          "label": "Ontology",
+          "icon": "Boxes"
+        },
+        {
+          "route": "pipelines",
+          "label": "Pipelines",
+          "icon": "Workflow"
+        }
+      ]
+    },
+    {
+      "id": "registrar",
+      "version": "0.1.3",
+      "basePath": "/registrar",
+      "group": "Platform",
+      "navigation": [
+        {
+          "route": "applications",
+          "label": "Registrar",
+          "icon": "Layers"
+        }
+      ]
+    }
+  ]
+}
