@@ -11,7 +11,7 @@ from ontology.model import Relation
 from src.lib.db.session import DbSession
 from src.schemas.ontology.catalog import ObjectType
 from src.schemas.ontology.inputs import InputEvaluation
-from src.schemas.ontology.publication import DatasetRead
+from src.schemas.ontology.publication import DatasetRead, PublicationBatch, PublicationExtract, PublicationQuery
 from src.schemas.ontology.run import ObjectRead
 from src.services.ontology.catalog.service import CatalogService
 from src.services.ontology.contract.inputs import ResolvedInput, resolve
@@ -120,6 +120,60 @@ class ContractView:
                 "relationships": {k: v for k, v in obj.relationships.items() if (obj.object_type, k) in self.relationships},
             }
         )
+
+    def query(self, pipeline: str, body: PublicationQuery):
+        dataset = self.dataset(pipeline)
+        return self.publications.get_publication_rows(dataset.pipeline, body, expected=dataset, columns=self.columns(pipeline))
+
+    def batch(self, pipeline: str, body: PublicationBatch):
+        dataset = self.dataset(pipeline)
+        return self.publications.query_batch(dataset.pipeline, body, expected=dataset, columns=self.columns(pipeline))
+
+    def extract(self, pipeline: str, body: PublicationExtract):
+        dataset = self.dataset(pipeline)
+        return self.publications.extract(dataset.pipeline, body, expected=dataset, columns=self.columns(pipeline))
+
+    def get_object(self, object_type: str, ref: str):
+        if object_type not in self.objects:
+            raise HTTPException(404, "Object unavailable")
+        return self.project(self.publications.get_object(object_type, ref))
+
+    def get_relationship(self, object_type: str, ref: str, relationship: str):
+        if (object_type, relationship) not in self.relationships:
+            raise HTTPException(404, "Relationship unavailable")
+        page = self.publications.get_linked_objects(object_type, ref, relationship, 1, None)
+        if not page.items:
+            raise HTTPException(404, "Relationship unavailable")
+        return self.project(page.items[0])
+
+    def get_links(self, object_type: str, ref: str, role: str, limit: int, cursor: str | None):
+        if (object_type, role) not in self.roles:
+            raise HTTPException(404, "Link unavailable")
+        page = self.publications.get_linked_objects(object_type, ref, role, limit, cursor)
+        return page.model_copy(update={"items": [self.project(item) for item in page.items]})
+
+    def get_input_object(self, alias: str, ref: str):
+        item = self.named(alias, "object")
+        return self.project_input(item, self.publications.get_object(item.resource.name, ref))
+
+    def get_input_links(self, alias: str, ref: str, reverse: bool, limit: int, cursor: str | None):
+        item = self.named(alias, "link")
+        link = item.resource
+        origin, role = (link.target, link.reverse) if reverse else (link.source, link.forward)
+        if (origin, role) not in self.roles:
+            raise HTTPException(404, "Link unavailable")
+        spec = item.specification
+        target = self.named(item.sibling(spec.source if reverse else spec.target), "object")
+        page = self.publications.get_linked_objects(origin, ref, role, limit, cursor)
+        return page.model_copy(update={"items": [self.project_input(target, obj) for obj in page.items]})
+
+    def inspect(self) -> dict:
+        return {
+            "datasets": self.catalog(),
+            "objects": self.object_types(),
+            "links": self.links,
+            "inputs": self.evaluation.capabilities,
+        }
 
 
 def get_contract_view(application_id: UUID, session: DbSession, request: Request) -> ContractView:

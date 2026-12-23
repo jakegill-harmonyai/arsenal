@@ -132,3 +132,42 @@ def test_adapter_and_failed_write(client, monkeypatch):
         monkeypatch.setattr(app.state, "ontology", stub)
         assert client.get(url).json() is None
         assert client.put(url, json={"revision": 1, "resources": []}).status_code == 409
+
+
+def test_review_preserves_assignments_and_agrees_across_transports(client, monkeypatch):
+    application_id = client.post(ROOT, json=CUSTOM).json()["id"]
+    url = f"{ROOT}/{application_id}/contract"
+    selection = {"kind": "object", "name": "Lot", "provided": False, "definition": None}
+    binding = {"capability": "audit", "version": 1, "input": "part", "resource": "asset", "fields": {}}
+    existing = {"revision": 4, "resources": [selection], "bindings": [binding], "requirements": None}
+
+    def respond(request):
+        if request.url.path == f"/ontology/contracts/{application_id}":
+            assert request.method == "GET"
+            return httpx.Response(200, json=dict(existing, application_id=application_id, updated_at="2026-01-01T00:00:00Z"))
+        if request.url.path == "/ontology/contract-resources":
+            return httpx.Response(200, json=[{"kind": "dataset", "name": "events@1", "definition": "fp",
+                                              "fields": [], "pipeline": "events@1"}])
+        assert request.url.path == "/ontology/contracts/evaluate"
+        return httpx.Response(200, json={"requirements": None, "capabilities": []})
+
+    def call(tool, **arguments):
+        return client.post("/mcp/", headers={"accept": "application/json, text/event-stream"},
+                           json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                 "params": {"name": tool, "arguments": {"application_id": application_id, **arguments}}}
+                           ).json()["result"]
+
+    with httpx.Client(base_url="http://test/ontology/", transport=httpx.MockTransport(respond)) as stub:
+        monkeypatch.setattr(app.state, "ontology", stub)
+        result = client.post(url + "/review-dataset", params={"pipeline": "events@1"}).json()
+        assert call("review_dataset", pipeline="events@1")["structuredContent"] == result
+        draft = result["draft"]
+        assert draft == {**existing, "resources": [selection, {"kind": "dataset", "name": "events@1",
+                                                               "provided": True, "definition": "fp"}]}
+        assert "events@1" in result["diff"]
+        for body in ({**draft, "revision": 3}, {"revision": 4, "resources": []}):
+            response = client.post(url + "/review", json=body)
+            assert response.status_code == 409
+            error = call("review_contract", body=body)
+            assert error["isError"]
+            assert error["structuredContent"] == {"status": 409, "error": response.json()["detail"]}

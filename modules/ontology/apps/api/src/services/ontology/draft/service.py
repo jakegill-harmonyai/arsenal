@@ -3,6 +3,7 @@
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
+from fastmcp.dependencies import Depends as Inject
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -95,4 +96,4 @@ def get_draft_service(db_session: DbSession, catalog: CatalogServiceDep, binding
     return DraftService(db_session, catalog, binding_service)
 
 
-DraftServiceDep = Annotated[DraftService, Depends(get_draft_service)]
+DraftServiceDep = Annotated[DraftService, Depends(get_draft_service), Inject(get_draft_service)]

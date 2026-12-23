@@ -3,6 +3,8 @@
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
+from fastmcp.dependencies import Depends as Inject
+from fastmcp.server.dependencies import get_http_request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -118,8 +120,8 @@ class RegistrationService:
         return result
 
 
-def get_registration_service(session: DbSession, request: Request):
+def get_registration_service(session: DbSession, request: Annotated[Request, Inject(get_http_request)]):
     return RegistrationService(session, request.app.state.installation)
 
 
-RegistrationServiceDep = Annotated[RegistrationService, Depends(get_registration_service)]
+RegistrationServiceDep = Annotated[RegistrationService, Depends(get_registration_service), Inject(get_registration_service)]

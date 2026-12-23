@@ -14,7 +14,7 @@ from ontology.model import Relation
 from src.lib.db.session import DbSession
 from src.models.ontology.model import OntologyContract
 from src.schemas.ontology.contract import ContractRead, ContractWrite, PublishedResource
-from src.schemas.ontology.inputs import InputField
+from src.schemas.ontology.inputs import InputEvaluation, InputField
 from src.schemas.ontology.publication import DatasetRead
 from src.services.ontology.catalog.service import CatalogService, CatalogServiceDep
 from src.services.ontology.contract.inputs import resolve
@@ -103,6 +103,9 @@ class ContractService:
     def get_contract(self, application_id: UUID) -> ContractRead | None:
         row = self.session.get(OntologyContract, (self.installation, application_id))
         return ContractRead.model_validate(row, from_attributes=True) if row else None
+
+    def evaluate(self, body: ContractWrite) -> InputEvaluation:
+        return resolve(body, self.get_resources())[0]
 
     def validate(self, body: ContractWrite) -> list[dict]:
         inventory = {(r.kind, r.name): r for r in self.get_resources()}

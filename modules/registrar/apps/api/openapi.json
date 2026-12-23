@@ -218,6 +218,7 @@
           "applications"
         ],
         "summary": "Save Contract",
+        "description": "Save a reviewed replacement with its expected revision.",
         "operationId": "save_contract",
         "parameters": [
           {
@@ -248,6 +249,123 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registrar/applications/{application_id}/contract/review": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Review Contract",
+        "description": "Compare the proposed Contract with the saved revision and evaluate all capabilities.",
+        "operationId": "review_contract",
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractReview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/registrar/applications/{application_id}/contract/review-dataset": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Review Dataset",
+        "description": "Propose one dataset selection while retaining other assignments. Review before save_contract.",
+        "operationId": "review_dataset",
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          },
+          {
+            "name": "pipeline",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pipeline"
+            }
+          },
+          {
+            "name": "provided",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Provided"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractReview"
                 }
               }
             }
@@ -1001,6 +1119,33 @@
           "provided"
         ],
         "title": "ContractResource"
+      },
+      "ContractReview": {
+        "properties": {
+          "application_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Application Id"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/ContractWrite"
+          },
+          "diff": {
+            "type": "string",
+            "title": "Diff"
+          },
+          "evaluation": {
+            "$ref": "#/components/schemas/InputEvaluation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "application_id",
+          "draft",
+          "diff",
+          "evaluation"
+        ],
+        "title": "ContractReview"
       },
       "ContractWrite": {
         "properties": {

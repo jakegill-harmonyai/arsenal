@@ -3,6 +3,8 @@
 from typing import Annotated, Literal
 
 from fastapi import Depends, HTTPException, Request
+from fastmcp.dependencies import Depends as Inject
+from fastmcp.server.dependencies import get_http_request
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
@@ -255,8 +257,8 @@ class ManagementService:
         return result
 
 
-def get_management_service(session: DbSession, request: Request) -> ManagementService:
+def get_management_service(session: DbSession, request: Annotated[Request, Inject(get_http_request)]) -> ManagementService:
     return ManagementService(session, request.app.state.installation)
 
 
-ManagementServiceDep = Annotated[ManagementService, Depends(get_management_service)]
+ManagementServiceDep = Annotated[ManagementService, Depends(get_management_service), Inject(get_management_service)]

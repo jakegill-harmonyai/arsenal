@@ -290,6 +290,22 @@ export type ContractResource = {
 };
 
 /**
+ * ContractReview
+ */
+export type ContractReview = {
+    /**
+     * Application Id
+     */
+    application_id: string;
+    draft: ContractWrite;
+    /**
+     * Diff
+     */
+    diff: string;
+    evaluation: InputEvaluation;
+};
+
+/**
  * ContractWrite
  */
 export type ContractWrite = {
@@ -699,6 +715,75 @@ export type SaveContractResponses = {
 };
 
 export type SaveContractResponse = SaveContractResponses[keyof SaveContractResponses];
+
+export type ReviewContractData = {
+    body: ContractWrite;
+    path: {
+        /**
+         * Application Id
+         */
+        application_id: string;
+    };
+    query?: never;
+    url: '/registrar/applications/{application_id}/contract/review';
+};
+
+export type ReviewContractErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReviewContractError = ReviewContractErrors[keyof ReviewContractErrors];
+
+export type ReviewContractResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContractReview;
+};
+
+export type ReviewContractResponse = ReviewContractResponses[keyof ReviewContractResponses];
+
+export type ReviewDatasetData = {
+    body?: never;
+    path: {
+        /**
+         * Application Id
+         */
+        application_id: string;
+    };
+    query: {
+        /**
+         * Pipeline
+         */
+        pipeline: string;
+        /**
+         * Provided
+         */
+        provided?: boolean;
+    };
+    url: '/registrar/applications/{application_id}/contract/review-dataset';
+};
+
+export type ReviewDatasetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReviewDatasetError = ReviewDatasetErrors[keyof ReviewDatasetErrors];
+
+export type ReviewDatasetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContractReview;
+};
+
+export type ReviewDatasetResponse = ReviewDatasetResponses[keyof ReviewDatasetResponses];
 
 export type ListContractsData = {
     body?: never;

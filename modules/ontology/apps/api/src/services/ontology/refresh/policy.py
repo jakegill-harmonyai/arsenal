@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
+from fastmcp.dependencies import Depends as Inject
 from sqlalchemy import and_, func, select, text, update
 from sqlalchemy.orm import Session
 
@@ -245,4 +246,4 @@ def get_refresh_policy_service(session: DbSession, planner: RefreshServiceDep) -
     return RefreshPolicyService(session, planner)
 
 
-RefreshPolicyServiceDep = Annotated[RefreshPolicyService, Depends(get_refresh_policy_service)]
+RefreshPolicyServiceDep = Annotated[RefreshPolicyService, Depends(get_refresh_policy_service), Inject(get_refresh_policy_service)]

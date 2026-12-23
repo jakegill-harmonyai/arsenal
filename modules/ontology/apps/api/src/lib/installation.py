@@ -7,6 +7,8 @@ from typing import Annotated
 
 import yaml
 from fastapi import Depends, Request
+from fastmcp.dependencies import Depends as Inject
+from fastmcp.server.dependencies import get_http_request
 from sqlalchemy.orm import Session
 
 from ontology.iceberg import open_catalog
@@ -154,9 +156,9 @@ class Installation:
         return isinstance(config, DuckDB) or bool(os.getenv(config.endpoint_env) and find_spec("pyspark"))
 
 
-def get_installation(request: Request) -> Installation:
+def get_installation(request: Annotated[Request, Inject(get_http_request)]) -> Installation:
     with Session(get_engine()) as session:
         return installed(session, request.app.state.installation)
 
 
-InstallationDep = Annotated[Installation, Depends(get_installation)]
+InstallationDep = Annotated[Installation, Depends(get_installation), Inject(get_installation)]

@@ -9,6 +9,7 @@ from src.lib.db.pagination import Page
 from src.models.ontology.registry import OntologyRunStatus
 from src.routes.ontology import ingestion, management
 from src.routes.ontology.arrow import EXTRACT_RESPONSES, arrow_response
+from src.lib.mcp import check_tool, inspect_tool, write_tool
 from src.schemas.ontology.binding import BindingPreviewRead, BindingPreviewWrite, BindingRead, BindingValidationRead, BindingWrite
 from src.schemas.ontology.catalog import LinkType, ObjectType, PipelineDefinition, RuntimeRead, SourceRead
 from src.schemas.ontology.contract import ContractRead, ContractWrite, PublishedResource
@@ -19,7 +20,6 @@ from src.schemas.ontology.refresh import PipelineID, RefreshDecision, RefreshDec
 from src.schemas.ontology.run import ObjectRead, ReplayWrite, RowsRead, RunDetailRead, RunRead, RunWrite
 from src.services.ontology.binding.service import BindingServiceDep
 from src.services.ontology.catalog.service import CatalogServiceDep
-from src.services.ontology.contract.inputs import resolve
 from src.services.ontology.contract.service import ContractServiceDep
 from src.services.ontology.draft.service import DraftServiceDep
 from src.services.ontology.publication.service import PublicationServiceDep
@@ -64,7 +64,7 @@ def get_contracts(service: ContractServiceDep) -> list[ContractRead]:
 
 @router.post("/contracts/evaluate")
 def evaluate_inputs(body: ContractWrite, service: ContractServiceDep) -> InputEvaluation:
-    return resolve(body, service.get_resources())[0]
+    return service.evaluate(body)
 
 
 @router.post("/contracts/validate", status_code=204)
@@ -84,42 +84,50 @@ def save_contract(application_id: UUID, body: ContractWrite, service: ContractSe
 
 
 @router.get("/sources")
+@inspect_tool
 def get_sources(catalog_service: CatalogServiceDep) -> list[str]:
     return catalog_service.get_sources()
 
 
 @router.get("/sources/{table}", response_model_exclude_unset=True)
+@inspect_tool
 def get_source(table: str, catalog_service: CatalogServiceDep, preview_limit: Annotated[int | None, Query(ge=1, le=25)] = None) -> SourceRead:
     """Include a sample of all source columns only when a preview limit is requested."""
     return catalog_service.get_source(table, preview_limit)
 
 
 @router.get("/pipelines")
+@inspect_tool
 def get_pipelines(catalog_service: CatalogServiceDep) -> list[PipelineDefinition]:
     return catalog_service.get_pipelines()
 
 
 @router.get("/runtimes")
+@inspect_tool
 def get_runtimes(catalog_service: CatalogServiceDep) -> list[RuntimeRead]:
     return catalog_service.get_runtimes()
 
 
 @router.post("/bindings/validate")
+@check_tool
 def get_binding_validation(body: BindingWrite, binding_service: BindingServiceDep) -> BindingValidationRead:
     return binding_service.get_binding_validation(body)
 
 
 @router.post("/bindings/preview")
+@check_tool
 def get_binding_preview(body: BindingPreviewWrite, binding_service: BindingServiceDep) -> BindingPreviewRead:
     return binding_service.query_binding_preview(body)
 
 
 @router.post("/bindings", status_code=201)
+@write_tool
 def append_binding(body: BindingWrite, binding_service: BindingServiceDep) -> BindingRead:
     return binding_service.append_binding(body)
 
 
 @router.get("/bindings")
+@inspect_tool
 def get_bindings(
     binding_service: BindingServiceDep, pipeline: str | None = None, limit: Limit = 50, cursor: str | None = None
 ) -> Page[BindingRead]:
@@ -127,29 +135,34 @@ def get_bindings(
 
 
 @router.get("/bindings/{binding_id}")
+@inspect_tool
 def get_binding(binding_id: int, binding_service: BindingServiceDep) -> BindingRead:
     return binding_service.get_binding(binding_id)
 
 
 @router.post("/refresh-policies/preview")
+@check_tool
 def preview_refresh_policy(body: RefreshPreview, service: RefreshServiceDep) -> list[RefreshDecision]:
     """Explain committed or hypothetical input changes without registering policies or submitting runs."""
     return service.preview(body)
 
 
 @router.get("/refresh-policies")
+@inspect_tool
 def get_refresh_policies(service: RefreshPolicyServiceDep) -> list[RefreshPolicyStatus]:
     """Read configured selections and live readiness. Unconfigured pipelines are manual."""
     return service.get_policies()
 
 
 @router.put("/refresh-policies/{pipeline}")
+@write_tool
 def amend_refresh_policy(pipeline: PipelineID, body: RefreshPolicyWrite, service: RefreshPolicyServiceDep) -> RefreshPolicyStatus:
     """Select, pause or resume a binding. Workers with on-change execution enabled submit eligible refreshes."""
     return service.amend_policy(pipeline, body)
 
 
 @router.get("/refresh-decisions")
+@inspect_tool
 def get_refresh_decisions(
     service: RefreshPolicyServiceDep, pipeline: PipelineID | None = None, limit: Limit = 50, cursor: str | None = None
 ) -> Page[RefreshDecisionRead]:
@@ -158,11 +171,13 @@ def get_refresh_decisions(
 
 
 @router.post("/runs", status_code=202)
+@write_tool
 def append_run(body: RunWrite, run_service: RunServiceDep) -> RunDetailRead:
     return run_service.append_run(body)
 
 
 @router.get("/runs")
+@inspect_tool
 def get_runs(
     run_service: RunServiceDep,
     pipeline: str | None = None,
@@ -174,21 +189,25 @@ def get_runs(
 
 
 @router.get("/runs/{run_id}")
+@inspect_tool
 def get_run(run_id: int, run_service: RunServiceDep) -> RunDetailRead:
     return run_service.get_run(run_id)
 
 
 @router.post("/runs/{run_id}/replay", status_code=202)
+@write_tool
 def append_replay(run_id: int, body: ReplayWrite, run_service: RunServiceDep) -> RunDetailRead:
     return run_service.append_replay(run_id, body)
 
 
 @router.post("/runs/{run_id}/cancel")
+@write_tool
 def amend_run_cancelled(run_id: int, run_service: RunServiceDep) -> RunDetailRead:
     return run_service.amend_run_cancelled(run_id)
 
 
 @router.get("/runs/{run_id}/rows")
+@inspect_tool
 def get_run_rows(run_id: int, publication_service: PublicationServiceDep, limit: Limit = 50) -> RowsRead:
     return publication_service.get_run_rows(run_id, limit)
 
@@ -199,6 +218,7 @@ def get_datasets(publication_service: PublicationServiceDep) -> list[DatasetRead
 
 
 @router.get("/publications/{pipeline}")
+@inspect_tool
 def get_publication(pipeline: str, publication_service: PublicationServiceDep) -> RunDetailRead:
     return publication_service.get_publication(pipeline)
 
@@ -246,10 +266,12 @@ def get_linked_objects(
 
 
 @router.get("/drafts/{pipeline}")
+@inspect_tool
 def get_draft(pipeline: str, draft_service: DraftServiceDep) -> DraftRead:
     return draft_service.query_draft(pipeline)
 
 
 @router.put("/drafts/{pipeline}")
+@write_tool
 def save_draft(pipeline: str, body: DraftWrite, draft_service: DraftServiceDep) -> DraftRead:
     return draft_service.upsert_draft(pipeline, body)

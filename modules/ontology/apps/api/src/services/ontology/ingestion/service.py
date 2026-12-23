@@ -6,6 +6,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import Depends, HTTPException
+from fastmcp.dependencies import Depends as Inject
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -187,4 +188,4 @@ def get_ingestion_service(session: DbSession, installation: InstallationDep) -> 
     return IngestionService(session, installation)
 
 
-IngestionServiceDep = Annotated[IngestionService, Depends(get_ingestion_service)]
+IngestionServiceDep = Annotated[IngestionService, Depends(get_ingestion_service), Inject(get_ingestion_service)]

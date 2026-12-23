@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.schemas.inputs import ApplicationRequirements, Cardinality, InputBinding, InputField
+from src.schemas.inputs import ApplicationRequirements, Cardinality, InputBinding, InputEvaluation, InputField
 
 
 class Resource(BaseModel):
@@ -56,3 +56,10 @@ class Preview(BaseModel):
     rows: list[dict[str, Any]]
     truncated: bool
     example: str
+
+
+class ContractReview(BaseModel):
+    application_id: UUID
+    draft: ContractWrite
+    diff: str
+    evaluation: InputEvaluation

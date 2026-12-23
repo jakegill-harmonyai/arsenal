@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.lib.db.installation import prepare_ledger
+from src.lib.mcp import mcp
 from src.lib.db.session import DbSession, get_engine
 from src.lib.installation import Installation
 from src.routes.ontology import applications, router
@@ -19,12 +20,17 @@ async def lifespan(app: FastAPI):
     try:
         app.state.installation = Installation(seed=False)
         prepare_ledger(engine, app.state.installation)
-        yield
+        async with tools.lifespan(tools):
+            yield
     finally:
         engine.dispose()
 
 
+tools = mcp.http_app(path="/", stateless_http=True, json_response=True)
 app = FastAPI(title="Ontology", lifespan=lifespan, generate_unique_id_function=lambda route: route.name)
+# Mounted requests use the MCP app. Both transports share this installation and its lifespan.
+app.state = tools.state
+app.mount("/mcp", tools)
 app.include_router(router.router)
 app.include_router(applications.router)
 

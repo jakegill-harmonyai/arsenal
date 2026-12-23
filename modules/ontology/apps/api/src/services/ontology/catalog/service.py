@@ -5,6 +5,7 @@ from functools import cached_property
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
+from fastmcp.dependencies import Depends as Inject
 from pyiceberg.exceptions import NoSuchTableError
 
 from ontology import model
@@ -122,4 +123,4 @@ def get_catalog_service(installation: InstallationDep) -> CatalogService:
     return CatalogService(installation)
 
 
-CatalogServiceDep = Annotated[CatalogService, Depends(get_catalog_service)]
+CatalogServiceDep = Annotated[CatalogService, Depends(get_catalog_service), Inject(get_catalog_service)]

@@ -1,13 +1,13 @@
 """Manage local application registrations and their Ontology Contracts."""
 
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
-from src.lib.db.session import DbSession
+from src.lib.mcp import check_tool, inspect_tool, write_tool
+from src.services.contract import ContractServiceDep
 from src.schemas.application import ApplicationCreate, ApplicationRead, ApplicationUpdate
-from src.schemas.contract import ContractRead, ContractWrite, Preview, PreviewRequest, PublishedResource
+from src.schemas.contract import ContractRead, ContractReview, ContractWrite, Preview, PreviewRequest, PublishedResource
 from src.schemas.inputs import InputEvaluation
 from src.services.application.service import ApplicationServiceDep
 from src.services.ontology import OntologyDep
@@ -17,61 +17,75 @@ router = APIRouter(prefix="/registrar", tags=["applications"])
 
 
 @router.get("/applications")
+@inspect_tool
 def list_applications(service: ApplicationServiceDep) -> list[ApplicationRead]:
     return service.list()
 
 
 @router.post("/applications", status_code=201)
+@write_tool
 def register_application(body: ApplicationCreate, service: ApplicationServiceDep) -> ApplicationRead:
     return service.create(body)
 
 
 @router.get("/applications/{application_id}")
+@inspect_tool
 def get_application(application_id: UUID, service: ApplicationServiceDep) -> ApplicationRead:
     return service.get(application_id)
 
 
 @router.put("/applications/{application_id}")
+@write_tool
 def update_application(application_id: UUID, body: ApplicationUpdate, service: ApplicationServiceDep) -> ApplicationRead:
     return service.update(application_id, body)
 
 
-def require_registration(application_id: UUID, service: ApplicationServiceDep, session: DbSession) -> UUID:
-    service.get(application_id)
-    session.close()
-    return application_id
-
-
-RegisteredId = Annotated[UUID, Depends(require_registration)]
-
-
 @router.get("/applications/{application_id}/contract")
-def get_contract(registered: RegisteredId, ontology: OntologyDep) -> ContractRead | None:
-    return ontology.contract(registered)
+@inspect_tool
+def get_contract(application_id: UUID, service: ContractServiceDep) -> ContractRead | None:
+    return service.get(application_id)
 
 
 @router.put("/applications/{application_id}/contract")
-def save_contract(registered: RegisteredId, body: ContractWrite, ontology: OntologyDep) -> ContractRead:
-    return ontology.save(registered, body)
+@write_tool
+def save_contract(application_id: UUID, body: ContractWrite, service: ContractServiceDep) -> ContractRead:
+    """Save a reviewed replacement with its expected revision."""
+    return service.save(application_id, body)
+
+
+@router.post("/applications/{application_id}/contract/review")
+@check_tool
+def review_contract(application_id: UUID, body: ContractWrite, service: ContractServiceDep) -> ContractReview:
+    """Compare the proposed Contract with the saved revision and evaluate all capabilities."""
+    return service.review(application_id, body)
+
+
+@router.post("/applications/{application_id}/contract/review-dataset")
+@check_tool
+def review_dataset(application_id: UUID, pipeline: str, service: ContractServiceDep, provided: bool = True) -> ContractReview:
+    """Propose one dataset selection while retaining other assignments. Review before save_contract."""
+    return service.review_dataset(application_id, pipeline, provided)
 
 
 @router.get("/contracts")
-def list_contracts(service: ApplicationServiceDep, session: DbSession, ontology: OntologyDep) -> list[ContractRead]:
-    registered = {row.id for row in service.list()}
-    session.close()
-    return [contract for contract in ontology.contracts() if contract.application_id in registered]
+@inspect_tool
+def list_contracts(service: ContractServiceDep) -> list[ContractRead]:
+    return service.list()
 
 
 @router.post("/contracts/evaluate")
+@check_tool
 def evaluate_inputs(body: ContractWrite, ontology: OntologyDep) -> InputEvaluation:
     return ontology.evaluate(body)
 
 
 @router.get("/resources")
+@inspect_tool
 def list_resources(ontology: OntologyDep) -> list[PublishedResource]:
     return ontology.resources()
 
 
 @router.post("/resources/preview")
+@check_tool
 def preview_resource(body: PreviewRequest, ontology: OntologyDep) -> Preview:
     return ontology.preview(body)

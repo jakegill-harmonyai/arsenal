@@ -3,6 +3,7 @@
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
+from fastmcp.dependencies import Depends as Inject
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -30,6 +31,9 @@ class SourceService:
             .order_by(SourceVersion.table, SourceVersion.version.desc())
         )
         return [SourceVersionRead.model_validate(row, from_attributes=True) for row in self.session.scalars(latest)]
+
+    def read_version(self, table: str, version: int | None) -> SourceVersionRead:
+        return SourceVersionRead.model_validate(self.version(table, version), from_attributes=True)
 
     def version(self, table: str, version: int | None = None) -> SourceVersion:
         query = select(SourceVersion).where(SourceVersion.catalog == self.name, SourceVersion.table == table)
@@ -116,4 +120,4 @@ def get_source_service(session: DbSession, catalog: CatalogServiceDep) -> Source
     return SourceService(session, catalog)
 
 
-SourceServiceDep = Annotated[SourceService, Depends(get_source_service)]
+SourceServiceDep = Annotated[SourceService, Depends(get_source_service), Inject(get_source_service)]

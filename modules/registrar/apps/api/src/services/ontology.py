@@ -6,6 +6,8 @@ from uuid import UUID
 
 import httpx
 from fastapi import Depends, HTTPException, Request
+from fastmcp.dependencies import Depends as Inject
+from fastmcp.server.dependencies import get_http_request
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from src.schemas.contract import ContractRead, ContractWrite, Preview, PreviewRequest, PublishedResource
@@ -90,8 +92,8 @@ class OntologyService:
         return Preview(rows=rows.rows, truncated=rows.truncated, example=f'POST /ontology/{path}\n{{"limit": 10}}')
 
 
-def get_ontology(request: Request) -> OntologyService:
+def get_ontology(request: Annotated[Request, Inject(get_http_request)]) -> OntologyService:
     return OntologyService(request.app.state.ontology)
 
 
-OntologyDep = Annotated[OntologyService, Depends(get_ontology)]
+OntologyDep = Annotated[OntologyService, Depends(get_ontology), Inject(get_ontology)]

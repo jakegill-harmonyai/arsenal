@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 
+from src.lib.mcp import mcp
 from src.lib.db.session import DbSession
 from src.models.application import Base
 from src.routes.applications.router import router
@@ -29,12 +30,17 @@ async def lifespan(app: FastAPI):
         base = os.environ["ONTOLOGY_URL"].rstrip("/") + "/ontology/"
         with httpx.Client(base_url=base, timeout=15, trust_env=False) as client:
             app.state.ontology = client
-            yield
+            async with tools.lifespan(tools):
+                yield
     finally:
         engine.dispose()
 
 
+tools = mcp.http_app(path="/", stateless_http=True, json_response=True)
 app = FastAPI(title="Registrar", lifespan=lifespan, generate_unique_id_function=lambda route: route.name)
+# Mounted requests use the MCP app. Both transports share this installation and its lifespan.
+app.state = tools.state
+app.mount("/mcp", tools)
 app.include_router(router)
 
 

@@ -5,6 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, HTTPException
+from fastmcp.dependencies import Depends as Inject
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -183,4 +184,4 @@ def get_run_service(db_session: DbSession, bindings: BindingServiceDep, catalog:
     return RunService(db_session, bindings, catalog, policies)
 
 
-RunServiceDep = Annotated[RunService, Depends(get_run_service)]
+RunServiceDep = Annotated[RunService, Depends(get_run_service), Inject(get_run_service)]

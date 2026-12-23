@@ -9,6 +9,7 @@ dependencies = [
     "sqlalchemy>=2.0.51,<2.1",
     "httpx>=0.28,<1",
     "pydantic>=2.11,<3",
+    "fastmcp-slim[server]>=3.4.17,<3.5",
 ]
 
 [dependency-groups]
