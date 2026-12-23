@@ -82,6 +82,7 @@ try {
 	await dialog.getByText("Refresh decisions", { exact: true }).click();
 	await dialog.getByRole("list").first().waitFor();
 	await click("Close");
+	await click("Inspect raw.factory_results");
 	await click("Inspect source Quality exports · Inspection results");
 	await dialog.getByText("Last success", { exact: true }).waitFor();
 	await dialog.getByText("Used by this publication", { exact: true }).first().waitFor();

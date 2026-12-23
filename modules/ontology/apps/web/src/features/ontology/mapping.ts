@@ -38,6 +38,13 @@ export function describe(source: DraftSource | undefined, field: string) {
   );
 }
 
+/** Name a column's origin in a narrow list, leaving its lookup conditions to `describe`. */
+export function brief(source: DraftSource | undefined, field: string) {
+  const { column, lookup } = rule(source, field);
+  if (!column) return "Unmapped";
+  return "← " + (lookup ? lookup.table.split(".").at(-1) + "." : "") + column;
+}
+
 export function coverage(pipeline: PipelineDefinition, sources: Sources) {
   const missing: string[] = [];
   const omitted: string[] = [];

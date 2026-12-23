@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Database, History, Plug, Table2 } from "lucide-react";
-import type { PipelineDefinition } from "@/api/generated";
+import type { PipelineDefinition, SyncRead } from "@/api/generated";
+import { inspectPipelineOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
 import { DefinitionPicker, ErrorNotice, Loading, label, title } from "./shared";
 import { loadGraph } from "./api";
 import { DatasetSchema } from "./DatasetSchema";
 import { MappingGraph } from "./MappingGraph";
-import { pipelineGraph } from "./graph";
+import { findNode, pipelineGraph, type PipelineNode } from "./graph";
+import { selectable } from "./catalog";
+import { PipelinePreview } from "./PipelinePreview";
 import { coverage } from "./mapping";
 import { useSyncs, originsFor } from "./ingestion";
 import { SourceDetails } from "./SourceDetails";
@@ -15,6 +18,23 @@ import { Preview } from "./Preview";
 import { readiness, useRefresh } from "./Refresh";
 import { RunHistory } from "./Runs";
 import type { ViewProps } from "./Definitions";
+
+function nameOf(selection: PipelineNode["data"], sync: SyncRead | undefined, output: string) {
+  switch (selection.kind) {
+    case "source":
+      return sync ? title(sync.resource) + " · " + selection.table : selection.table;
+    case "mapping":
+      return "Map " + selection.input;
+    case "step":
+      return title(selection.steps.at(-1)!.id);
+    case "query":
+      return "Installed SQL";
+    case "definition":
+      return output;
+    case "empty":
+      return "No source";
+  }
+}
 
 type Props = ViewProps & { pipeline: PipelineDefinition };
 export default function Pipelines({ items, route, navigate, pipeline }: Props) {
@@ -31,13 +51,20 @@ export default function Pipelines({ items, route, navigate, pipeline }: Props) {
   });
   const graph = query.data;
   const stats = coverage(pipeline, graph?.sources ?? {});
+  const inspection = useQuery({ ...inspectPipelineOptions({ path: { pipeline: pipeline.id } }), staleTime: 30000 });
+  const spec = inspection.data?.spec;
+  const steps = inspection.data?.steps ?? {};
   const syncs = useSyncs();
   const origins = originsFor(syncs.data ?? [], graph?.run?.inputs);
-  const topology = pipelineGraph(stats.inputs, graph?.sources ?? {}, origins);
-  const step = topology.nodes.find((n) => n.id === route.node)?.data;
-  const select = (node: string) => {
-    if (!node && !route.node) return;
-    navigate({ pipeline: pipeline.id, node: node === route.node ? "" : node });
+  const topology = pipelineGraph(stats.inputs, graph?.sources ?? {}, spec);
+  const node = findNode(topology.nodes, route.node);
+  const selection = node?.data;
+  // A card can hold several steps. The link names the one to preview.
+  const step = selection?.kind === "step" ? route.node.replace(/^step:/, "") : "";
+  const sync = selection?.kind === "source" ? origins.get(selection.table) : undefined;
+  const open = (id: string) => navigate({ pipeline: pipeline.id, node: id });
+  const toggle = (id: string) => {
+    if (id || route.node) open(id && id === node?.id ? "" : id);
   };
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-w-0 flex-col">
@@ -46,7 +73,7 @@ export default function Pipelines({ items, route, navigate, pipeline }: Props) {
           <DefinitionPicker
             lineage
             current={current}
-            items={items}
+            items={selectable(items, current)}
             open={(d) => navigate({ pipeline: d.pipeline.id, resource: d.name, node: "" })}
           />
           <span className="shrink-0 border-l pl-3 text-sm text-muted-foreground" title={pipeline.id}>
@@ -87,18 +114,22 @@ export default function Pipelines({ items, route, navigate, pipeline }: Props) {
       {syncs.error && <ErrorNotice error={syncs.error} retry={syncs.refetch} />}
       {query.error ? (
         <ErrorNotice error={query.error} retry={query.refetch} />
-      ) : !graph || syncs.isPending ? (
+      ) : inspection.error ? (
+        <ErrorNotice error={inspection.error} retry={inspection.refetch} />
+      ) : !graph || !inspection.data || syncs.isPending ? (
         <Loading />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
           <div
             className="min-h-0 flex-1"
             onKeyDown={(event) => {
-              if (step && event.key === "Escape") select("");
+              if (selection && event.key === "Escape") open("");
             }}
           >
             <MappingGraph
-              {...{ pipeline, stats, select, topology, origins }}
+              {...{ pipeline, stats, topology, origins, steps }}
+              select={toggle}
+              rows={graph.run?.rows ?? {}}
               refreshLabel={
                 refresh.error
                   ? "Status unavailable"
@@ -114,21 +145,25 @@ export default function Pipelines({ items, route, navigate, pipeline }: Props) {
               active={route.node}
             />
           </div>
-          {step?.kind === "origin" ? (
+          <PipelinePreview
+            {...{ pipeline, steps, selection, step, sync }}
+            sources={graph.sources}
+            name={selection ? nameOf(selection, sync, label(current)) : ""}
+            select={open}
+          >
+            {selection && (
+              <Preview key={route.node} {...{ path, pipeline, graph, selection, step, steps }} incomplete={!!stats.missing.length} />
+            )}
+          </PipelinePreview>
+          {sync && route.node.startsWith("origin:") && (
             <SourceDetails
-              key={step.table}
-              sync={origins.get(step.table)!}
-              published={graph.run?.inputs[step.table]}
+              key={sync.destination}
+              sync={sync}
+              published={graph.run?.inputs[sync.destination]}
               publication={publication}
               policy={refresh.error ? undefined : refresh.policy}
-              close={() => select("")}
+              close={() => open(node!.id)}
             />
-          ) : (
-            step && (
-              <div className="h-[35%] shrink-0 overflow-auto">
-                <Preview key={route.node} {...{ path, pipeline, graph, step }} incomplete={!!stats.missing.length} />
-              </div>
-            )
           )}
         </div>
       )}

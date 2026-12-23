@@ -52,6 +52,19 @@ export function definitions(
   });
 }
 
+/** Offer an unpublished version only until a later one is published. */
+export function selectable(items: Definition[], current: Definition) {
+  const parse = (item: Definition) => {
+    const [name, version] = item.pipeline.id.split("@");
+    return { name, version: Number(version) };
+  };
+  const published = items.filter((item) => item.publication).map(parse);
+  return items.filter((item) => {
+    const { name, version } = parse(item);
+    return item === current || item.publication || !published.some((p) => p.name === name && p.version > version);
+  });
+}
+
 const cardinalities = { one_to_one: "One to one", many_to_one: "Many to one", many_to_many: "Many to many" };
 
 export function linksOf(items: Definition[], links: LinkType[]) {

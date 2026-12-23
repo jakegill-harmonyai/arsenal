@@ -1248,7 +1248,33 @@ export type Group = {
     /**
      * Count
      */
-    count: string;
+    count?: string | null;
+    /**
+     * Aggregates
+     */
+    aggregates?: {
+        [key: string]: GroupAggregate;
+    };
+};
+
+/**
+ * GroupAggregate
+ *
+ * Count present values or add integers. The result is null while a required optional input is absent.
+ */
+export type GroupAggregate = {
+    /**
+     * Op
+     */
+    op: 'count' | 'sum';
+    /**
+     * Field
+     */
+    field: string;
+    /**
+     * Requires
+     */
+    requires?: Array<string>;
 };
 
 /**
@@ -1579,7 +1605,7 @@ export type Interval = {
 /**
  * Join
  *
- * A required many-to-one join against a complete input key.
+ * A many-to-one join against a complete key. A left join keeps rows without a match.
  */
 export type Join = {
     /**
@@ -1610,6 +1636,10 @@ export type Join = {
     columns: {
         [key: string]: string;
     };
+    /**
+     * Kind
+     */
+    kind?: 'inner' | 'left';
 };
 
 /**
@@ -2433,6 +2463,12 @@ export type PipelineRead = {
      * Dependents
      */
     dependents: Array<string>;
+    /**
+     * Steps
+     */
+    steps?: {
+        [key: string]: StepRead;
+    };
 };
 
 /**
@@ -2597,6 +2633,12 @@ export type Project = {
      * Distinct
      */
     distinct?: boolean;
+    /**
+     * Source
+     */
+    source?: {
+        [key: string]: string;
+    };
 };
 
 /**
@@ -3513,6 +3555,12 @@ export type RunDetailRead = {
     source_semantics?: {
         [key: string]: PinnedSource;
     };
+    /**
+     * Rows
+     */
+    rows?: {
+        [key: string]: number;
+    };
     output: SnapshotRead | null;
     /**
      * Engine
@@ -3901,6 +3949,34 @@ export type StagedFile = {
      * Size
      */
     size: number;
+};
+
+/**
+ * StepRead
+ *
+ * Columns inferred for one step. A null key means its rows may repeat.
+ */
+export type StepRead = {
+    /**
+     * Fields
+     */
+    fields: {
+        [key: string]: string;
+    };
+    /**
+     * Nullable
+     */
+    nullable: Array<string>;
+    /**
+     * Key
+     */
+    key: Array<string> | null;
+    /**
+     * Lineage
+     */
+    lineage: {
+        [key: string]: Array<string>;
+    };
 };
 
 /**
@@ -5488,6 +5564,45 @@ export type GetRunRowsResponses = {
 };
 
 export type GetRunRowsResponse = GetRunRowsResponses[keyof GetRunRowsResponses];
+
+export type GetStepRowsData = {
+    body?: never;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: number;
+        /**
+         * Step
+         */
+        step: string;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/ontology/runs/{run_id}/steps/{step}/rows';
+};
+
+export type GetStepRowsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetStepRowsError = GetStepRowsErrors[keyof GetStepRowsErrors];
+
+export type GetStepRowsResponses = {
+    /**
+     * Successful Response
+     */
+    200: RowsRead;
+};
+
+export type GetStepRowsResponse = GetStepRowsResponses[keyof GetStepRowsResponses];
 
 export type GetDatasetsData = {
     body?: never;

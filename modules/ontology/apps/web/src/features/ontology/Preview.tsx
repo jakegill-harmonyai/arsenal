@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getBindingPreview, type PipelineDefinition, type PreviewRowRead, type RunDetailRead } from "@/api/generated";
-import { getRunRowsOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { getBindingPreview, type PipelineDefinition, type PreviewRowRead, type RunDetailRead, type StepRead } from "@/api/generated";
+import { getRunRowsOptions, getStepRowsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Grid } from "./Grid";
-import { ErrorNotice, Loading, Modal, useSource } from "./shared";
+import { ErrorNotice, Loading, Modal, title, useSource } from "./shared";
 import { executable, matchGroup, sameSnapshot, sameSnapshots, type Scope } from "./mapping";
 import type { GraphData } from "./api";
 import type { PipelineNode } from "./graph";
@@ -15,7 +15,19 @@ export function Results({ run, fields }: { run: RunDetailRead; fields?: string[]
   });
   if (rows.error) return <ErrorNotice error={rows.error} retry={rows.refetch} />;
   if (!rows.data) return <Loading />;
-  return <Grid rows={rows.data.rows} fields={fields} label="Run results" />;
+  return <Grid rows={rows.data.rows} fields={fields} truncated={rows.data.truncated} label="Run results" />;
+}
+
+function StepRows({ run, step, fields }: { run: RunDetailRead; step: string; fields?: string[] }) {
+  const rows = useQuery({
+    ...getStepRowsOptions({ path: { run_id: run.id, step } }),
+    staleTime: Infinity,
+    // A size or time limit gives the same answer again.
+    retry: false,
+  });
+  if (rows.error) return <ErrorNotice error={rows.error} retry={rows.refetch} />;
+  if (!rows.data) return <Loading />;
+  return <Grid rows={rows.data.rows} fields={fields} truncated={rows.data.truncated} label={title(step) + " rows"} />;
 }
 
 function RecordDetails({ record, close }: { record: PreviewRowRead; close: () => void }) {
@@ -55,6 +67,7 @@ function SourcePreview({ table, run }: { table: string; run: GraphData["run"] })
     <Grid
       rows={preview.rows}
       fields={Object.keys(fields)}
+      truncated={preview.truncated}
       label={changed ? table + " · Source snapshots differ from publication" : table}
     />
   );
@@ -99,22 +112,30 @@ function MappingPreview({ graph, path, input, pipeline }: SampleProps) {
 
 type PreviewProps = {
   path: Scope;
-  step: Exclude<PipelineNode["data"], { kind: "origin" }>;
+  selection: PipelineNode["data"];
+  step: string;
+  steps: Record<string, StepRead>;
   pipeline: PipelineDefinition;
   graph: GraphData;
   incomplete: boolean;
 };
-export function Preview({ step, graph, pipeline, path, incomplete }: PreviewProps) {
-  if (step.kind === "definition")
+export function Preview({ selection, step, steps, graph, pipeline, path, incomplete }: PreviewProps) {
+  if (selection.kind === "definition" || selection.kind === "query")
     return graph.run ? (
       <Results run={graph.run} fields={Object.keys(pipeline.output.fields)} />
     ) : (
       <Notice text="No published output for this pipeline." />
     );
-  if (step.kind === "empty") return <Notice text="This input has no source." />;
-  if (step.kind === "source") return <SourcePreview table={step.table} run={graph.run} />;
+  if (selection.kind === "step")
+    return graph.run ? (
+      <StepRows run={graph.run} step={step} fields={steps[step] && Object.keys(steps[step].fields)} />
+    ) : (
+      <Notice text="Publish this pipeline to preview its steps." />
+    );
+  if (selection.kind === "empty") return <Notice text="This input has no source." />;
+  if (selection.kind === "source") return <SourcePreview table={selection.table} run={graph.run} />;
   if (incomplete) return <Notice text="The mapping is incomplete." />;
-  return <MappingPreview {...{ path, graph, pipeline }} input={step.input} />;
+  return <MappingPreview {...{ path, graph, pipeline }} input={selection.input} />;
 }
 
 function Notice({ text }: { text: string }) {

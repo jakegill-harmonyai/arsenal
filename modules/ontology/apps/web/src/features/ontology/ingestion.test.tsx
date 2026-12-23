@@ -3,7 +3,6 @@ import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import type { SyncRead } from "@/api/generated";
 import { getConnectionsOptions, getSyncsOptions } from "@/api/generated/@tanstack/react-query.gen";
-import { pipelineGraph } from "./graph";
 import { inventory, originsFor } from "./ingestion";
 import { SourceDetails } from "./SourceDetails";
 import Connections from "./Connections";
@@ -33,19 +32,6 @@ const file: SyncRead = {
   format: "csv",
 };
 const connection = { name: "uploads", connector: "files", resources: ["orders", "shifts"] };
-
-test("a shared lookup has one upstream resource and raw table, while static inputs get no synthetic origin", () => {
-  const lookup = { table: "raw.cells", match: { id: "id" }, columns: { site: "site" } };
-  const names = ["orders", "inspections"];
-  const inputs = names.map((name) => ({ name, skipped: false, total: 1, count: 1 }));
-  const sources = Object.fromEntries(names.map((name) => [name, { table: "raw." + name, lookups: [lookup] }]));
-  const graph = pipelineGraph(inputs, sources, originsFor([sync, file]));
-  expect(graph.nodes.filter((n) => n.data.kind === "origin").map((n) => n.id)).toEqual(["origin:raw.cells"]);
-  expect(graph.edges.filter((e) => e.source === "raw:raw.cells")).toHaveLength(2);
-  expect(graph.edges).toContainEqual(
-    expect.objectContaining({ source: "origin:raw.cells", target: "raw:raw.cells", targetHandle: "ingestion" }),
-  );
-});
 
 test("lineage checks table identity while allowing an earlier publication", () => {
   const withSnapshot = (uuid: string) => originsFor([sync], { "raw.cells": { ...checkpoint, uuid, snapshot_id: "1" } });

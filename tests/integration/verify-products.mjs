@@ -247,9 +247,10 @@ try {
 	assert(!requests.some((path) => path.includes("/ontology/customers")));
 	assert.equal(await page.getByRole("combobox", { name: /customer/i }).count(), 0);
 	const connections = page.locator(".react-flow__edge-path");
-	await connections.nth(6).waitFor({ state: "attached" });
-	assert.equal(await connections.count(), 7);
-	assert.equal(await page.locator(".react-flow__node").count(), 8);
+	await connections.nth(7).waitFor({ state: "attached" });
+	assert.equal(await connections.count(), 8);
+	assert.equal(await page.locator(".react-flow__node").count(), 9);
+	await page.getByRole("button", { name: "Inspect installed SQL", exact: true }).waitFor();
 	await click("Inspect raw.erp_cells");
 	await page.getByRole("table", { name: /raw\.erp_cells/ }).getByRole("columnheader").first().waitFor();
 	await click("Inspect transformation inspections");
