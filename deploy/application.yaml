@@ -1,24 +1,24 @@
 name: platform-core
-version: "0.1.0"
+version: "0.1.2"
 images:
   ontology-api:
     repository: products/ontology-api
-    digest: sha256:a47cea5dfddcd795780d0b4e417eb14f40538866cee65a2e611afeb401462226
+    digest: sha256:8f390cbef1185d70cdaba99ac4c3598d140f59927a12c44cca73e1852224930d
     chart: app
     chartVersion: "0.3.0"
     requires:
       postgres: ">= 18, < 19"
   ontology-worker:
     repository: products/ontology-api
-    digest: sha256:a47cea5dfddcd795780d0b4e417eb14f40538866cee65a2e611afeb401462226
+    digest: sha256:8f390cbef1185d70cdaba99ac4c3598d140f59927a12c44cca73e1852224930d
     chart: ontology-worker
     chartVersion: "0.1.1"
     requires:
-      ontology-api: "= 0.3.15"
+      ontology-api: "= 0.3.17"
       postgres: ">= 18, < 19"
   ontology-web:
     repository: products/ontology-web
-    digest: sha256:e719a21ae1087a192f1bfff7f46ec929c79a78f53250f8669eb543e15ef6c07f
+    digest: sha256:7b14ad85dadf4de7d90d8db0487a6d1287d8fc2c408f6d39ffd8d159a32f57dc
     chart: app
     chartVersion: "0.3.0"
     requires:
@@ -49,7 +49,7 @@ components:
       storage: 2Gi
   - name: ontology-api
     product: ontology-api
-    version: "0.3.15"
+    version: "0.3.17"
     dependsOn: [ontology-db]
     values:
       port: 8000
@@ -71,14 +71,14 @@ components:
         limits: {cpu: "2", memory: 2Gi}
   - name: ontology-worker
     product: ontology-worker
-    version: "0.3.15"
+    version: "0.3.17"
     dependsOn: [ontology-api, ontology-db]
     values:
       api: ontology-api
       databaseSecret: ontology-db
   - name: ontology-web
     product: ontology-web
-    version: "0.3.14"
+    version: "0.3.17"
     dependsOn: [ontology-api, ontology-worker]
     values:
       port: 8080
@@ -137,7 +137,7 @@ components:
           [
             {
               "id": "ontology",
-              "version": "0.3.14",
+              "version": "0.3.17",
               "basePath": "/ontology",
               "group": "Data",
               "navigation": [

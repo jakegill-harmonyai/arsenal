@@ -30,7 +30,7 @@ The integration test reads the platform navigation directly from the release. Ru
 
 ## Package the first release
 
-Version `0.1.0` is a candidate. The target registry must have the [pinned Ontology images](releases/ontology/0.3.15.json), [web image](releases/ontology/0.3.14.json), `charts/app:0.3.0` and `charts/ontology-worker:0.1.1`. The hub must have the PostgreSQL Catalog release `18.7-1`. Follow the [Shipyard publication workflow](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/applications.md) for chart publication and registry credentials.
+The target registry must have the [pinned Ontology API, worker and web images](releases/ontology/0.3.17.json), `charts/app:0.3.0` and `charts/ontology-worker:0.1.1`. The hub must have the PostgreSQL Catalog release `18.7-1`. Follow the [Shipyard publication workflow](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/applications.md) for chart publication and registry credentials.
 
 Build only the new components using unused tags. The example assumes a sibling Shipyard checkout and its local registry and CA. It pushes images and writes the bundle to a temporary directory.
 

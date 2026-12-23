@@ -1,13 +1,13 @@
 # Ontology on Shipyard
 
-Open [Ontology](http://127.0.0.1:5391/ontology) or [Pipelines](http://127.0.0.1:5391/ontology/pipelines) under Data in the workspace. The [platform application](application.yaml) pairs the [0.3.15 API and worker](releases/ontology/0.3.15.json) with the [0.3.14 web release](releases/ontology/0.3.14.json). Check the installed versions before changing a spoke. The hub and its control panel hold deployment metadata. The spoke owns the mapping API, raw data, job queue and results.
+Open [Ontology](http://127.0.0.1:5391/ontology) or [Pipelines](http://127.0.0.1:5391/ontology/pipelines) under Data in the workspace. The [platform application](application.yaml) pairs the [0.3.17 API and worker](releases/ontology/0.3.17.json) with the [0.3.17 web release](releases/ontology/0.3.17.json). Check the installed versions before changing a spoke. The hub and its control panel hold deployment metadata. The spoke owns the mapping API, raw data, job queue and results.
 
 | Workload | Release | Responsibility |
 | --- | --- | --- |
 | ontology-db | postgres 18.7-1 | Dedicated PostgreSQL ledger, queue and connection Secret. |
-| ontology-api | ontology-api 0.3.15 | FastAPI on port 8000 and a retained 5 GiB Iceberg claim at `/data`. |
-| ontology-worker | ontology-worker 0.3.15 | The same image digest as the API with `python -m src.worker`. Checks queue access and writable storage. |
-| ontology-web | ontology-web 0.3.14 | Unprivileged Nginx serves the hosted module, its release manifest, standalone UI and same-origin API proxy. |
+| ontology-api | ontology-api 0.3.17 | FastAPI on port 8000 and a retained 5 GiB Iceberg claim at `/data`. |
+| ontology-worker | ontology-worker 0.3.17 | The same image digest as the API with `python -m src.worker`. Checks queue access and writable storage. |
+| ontology-web | ontology-web 0.3.17 | Unprivileged Nginx serves the hosted module, its release manifest, standalone UI and same-origin API proxy. |
 
 The [worker chart](charts/ontology-worker/templates/worker.yaml) schedules the worker on the API's node to share its ReadWriteOnce claim. Both processes read the same PostgreSQL Secret and local catalog. This single-node arrangement is for development. Distributed execution needs a shared catalog and object storage. Back up the ledger and warehouse together. Authentication is still deferred.
 
