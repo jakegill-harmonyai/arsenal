@@ -1,0 +1,51 @@
+# Local API and worker share PostgreSQL and an Iceberg warehouse
+
+x-ontology: &ontology
+  image: ${COMPOSE_PROJECT_NAME}-service:local
+  build: ./apps/api
+  environment: &ontology-environment
+    DATABASE_URL: postgresql://ontology:development@postgres:5432/ontology
+    ONTOLOGY_HOME: /data
+    ONTOLOGY_REGISTRY: ${ONTOLOGY_REGISTRY:-examples/registry.yaml}
+  volumes:
+    - iceberg:/data
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: ontology
+      POSTGRES_PASSWORD: development
+      POSTGRES_DB: ontology
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ontology -d ontology"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *ontology
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ONTOLOGY_PORT:-8010}:8000"
+
+  worker:
+    <<: *ontology
+    command: ["python", "-m", "src.worker"]
+    environment:
+      <<: *ontology-environment
+      ONTOLOGY_REFRESH_ON_CHANGE: "${ONTOLOGY_REFRESH_ON_CHANGE:-0}"
+      ONTOLOGY_REFRESH_INTERVAL: "${ONTOLOGY_REFRESH_INTERVAL:-0}"
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres:
+  iceberg:

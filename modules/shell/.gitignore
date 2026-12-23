@@ -1,0 +1,6 @@
+/bin/
+/.local/
+/.env
+/apps/web/node_modules/
+/apps/web/static/dist/
+.DS_Store

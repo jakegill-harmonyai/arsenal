@@ -13,7 +13,7 @@ This is a design recommendation. The [vision](../architecture/vision.md#how-the-
 | Product team | Publish client assets, an entry module, supported routes, layouts, API location and required SDK version alongside each product release. Keep product data and business logic here. |
 | FDE | Select releases, including customer forks, and configure branding, labels, order, landing page and navigation groups. |
 
-Keep the source in a sibling project such as `shell/`. A first-party product can be installed by Shipyard while remaining useful in a standalone development environment. Start with one shell workload. A separate shell database, remote registry service and second administrative portal would add operations to a path that can be served from a file.
+The platform keeps the host in [modules/shell/](../../modules/shell/README.md). A first-party product can be installed by Shipyard while remaining useful in a standalone development environment. Start with one shell workload. A separate shell database, remote registry service and second administrative portal would add operations to a path that can be served from a file.
 
 The [spoke networking model](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/requirements.md#networking) puts customer traffic behind the local gateway. A user must be able to open a new dashboard tab while the hub is disconnected. This follows [AWS guidance on static stability](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/static-stability.html). The shell needs a durable, last-known-good local configuration so a process restart also succeeds without contacting the hub.
 

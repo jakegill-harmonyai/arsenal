@@ -1,16 +1,16 @@
 # How products consume Ontology
 
-**Decision, 19 December 2026.** [Query Ontology over HTTP per request](../architecture/ontology.md#http-between-products-and-ontology). Products keep their own transactional state and never replicate Ontology data. A shared Python client for the [API](../../ontology/openapi.json) is a proposed convenience for Analytics and Explorer. In each spoke, configure the client with the internal [Kubernetes Service name](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/). Keep customer data traffic inside the spoke, consistent with [Shipyard’s networking model](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/requirements.md#networking).
+**Decision, 19 December 2026.** [Query Ontology over HTTP per request](../architecture/ontology.md#http-between-products-and-ontology). Products keep their own transactional state and never replicate Ontology data. A shared Python client for the [API](../../modules/ontology/apps/api/openapi.json) is a proposed convenience for Analytics and Explorer. In each spoke, configure the client with the internal [Kubernetes Service name](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/). Keep customer data traffic inside the spoke, consistent with [Shipyard’s networking model](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/requirements.md#networking).
 
 ## What the client should promise
 
 [Foundry’s Ontology SDK](https://www.palantir.com/docs/foundry/ontology-sdk/overview) generates application-specific types and functions for the subset of the ontology each application uses. The useful precedent is the contract developers see. Foundry’s SDK documentation does not establish its internal transport.
 
-For Shipyard, distinguish two contracts. [OpenAPI Generator](https://openapi-generator.tech/docs/generators/python/) can generate a Python client for operations such as resolving a publication and reading a run. The [pipeline definition](../../ontology/examples/observations.yaml) supplies the meaning and shape of the published rows. For example, `Inspection@1` has a subject reference and a completion time. The [customer registry](../../ontology/examples/registry.yaml) maps that subject to a vehicle for a fleet and a production batch for a manufacturer. A product can count inspections by day across both deployments. A vehicle-specific feature would need a stronger requirement.
+For Shipyard, distinguish two contracts. [OpenAPI Generator](https://openapi-generator.tech/docs/generators/python/) can generate a Python client for operations such as resolving a publication and reading a run. The [pipeline definition](../../modules/ontology/apps/api/examples/observations.yaml) supplies the meaning and shape of the published rows. For example, `Inspection@1` has a subject reference and a completion time. The [customer registry](../../modules/ontology/apps/api/examples/registry.yaml) maps that subject to a vehicle for a fleet and a production batch for a manufacturer. A product can count inspections by day across both deployments. A vehicle-specific feature would need a stronger requirement.
 
 ## Two consumers of the same publication
 
-Resolve the [latest successful publication](../../ontology/README.md#how-an-fde-installs-a-binding) for the operation. Carry its run ID between products when a user wants to reproduce the same answer. The SDK should make that choice explicit and leave storage and indexing to Ontology.
+Resolve the [latest successful publication](../../modules/ontology/README.md#how-an-fde-installs-a-binding) for the operation. Carry its run ID between products when a user wants to reproduce the same answer. The SDK should make that choice explicit and leave storage and indexing to Ontology.
 
 | Consumer | Existing behavior | Intended integration |
 |---|---|---|
@@ -40,7 +40,7 @@ A [materialized view](https://learn.microsoft.com/en-us/azure/architecture/patte
 - **Extract** selected rows from that run for a bounded computation. A later request can reuse the query definition and run reference while the publication is retained.
 - **Materialize** describes work for an Ontology pipeline or serving process. The product SDK has no operation to synchronize a local database. If a future offline product requires a replica, revisit that decision explicitly and have the platform own the synchronization machinery.
 
-These are design concepts. The [existing API](../../ontology/openapi.json) supports previews, current publication queries and object lookups. See the [serving limits](../architecture/ontology.md#serving-limits-and-performance) for the remaining work.
+These are design concepts. The [existing API](../../modules/ontology/apps/api/openapi.json) supports previews, current publication queries and object lookups. See the [serving limits](../architecture/ontology.md#serving-limits-and-performance) for the remaining work.
 
 ## How to keep data current
 
@@ -53,7 +53,7 @@ Choose **what changes to move** separately from **when to move them**. A schedul
 | Pull incremental changes | The source exposes a durable change position or ordered change log. | Record the checkpoint after a durable commit. Include edits and deletes. An increasing record ID alone misses corrections. |
 | Consume change data capture (CDC) | Updates arrive frequently and a source can emit committed inserts, updates and deletes. | Deduplicate retries, detect gaps, recompute affected groups and support a full rebuild after a missing interval. |
 
-Ontology currently [refreshes complete results](../../ontology/README.md#operational-limits). Incremental ingestion and CDC are [planned options](../../ontology/PLAN.md#2-ingestion-and-replay). Even with incremental ingestion, Ontology can initially recompute the complete result from the updated inputs.
+Ontology currently [refreshes complete results](../../modules/ontology/README.md#operational-limits). Incremental ingestion and CDC are [planned options](../../modules/ontology/PLAN.md#2-ingestion-and-replay). Even with incremental ingestion, Ontology can initially recompute the complete result from the updated inputs.
 
 **Refresh triggers.** Start with an explicit refresh request. A schedule or polling a source revision can bound the delay before new work starts. A future source event can signal that an export is ready. A separate publication event could tell an open dashboard that a newer result exists. It would carry identifiers, and the dashboard would read through HTTP. Products need no background synchronization worker.
 
@@ -64,7 +64,7 @@ Ontology currently [refreshes complete results](../../ontology/README.md#operati
 3. The last two orders close. Ontology ingests the changes and computes a new result. A failed refresh leaves the last successful publication available, subject to the agreed freshness budget.
 4. Once the new result is published, a fresh dashboard shows zero. Explorer following a link to run A should still show one. If run A has expired, report that the historical result is unavailable.
 
-The [fleet fixture](../../ontology/tests/api/test_service.py) demonstrates the original count, a later refresh and replay. The cross-product handoff is a proposed acceptance case. Measure source-to-publication delay separately from request latency. Faster HTTP responses cannot make a delayed source export arrive sooner.
+The [fleet fixture](../../modules/ontology/apps/api/tests/api/test_service.py) demonstrates the original count, a later refresh and replay. The cross-product handoff is a proposed acceptance case. Measure source-to-publication delay separately from request latency. Faster HTTP responses cannot make a delayed source export arrive sooner.
 
 ## When gRPC or events help
 

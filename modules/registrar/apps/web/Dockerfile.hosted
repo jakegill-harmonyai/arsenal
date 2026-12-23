@@ -1,0 +1,16 @@
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS build
+WORKDIR /platform/registrar/apps/web
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY . .
+COPY --from=shell-sdk / /platform/shell/apps/sdk/
+RUN npm run build:hosted
+
+FROM nginxinc/nginx-unprivileged:1.30-alpine
+ENV API_ORIGIN=http://registrar-api:8000
+COPY default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /platform/registrar/apps/web/dist/hosted/assets/ /srv/web/assets/
+COPY --from=build /platform/registrar/apps/web/dist/hosted/releases/ /srv/web/releases/
+EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=4s --start-period=5s --retries=3 \
+    CMD wget -q -T 3 -O /dev/null http://127.0.0.1:8080/health || exit 1

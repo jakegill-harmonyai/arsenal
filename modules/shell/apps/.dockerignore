@@ -1,0 +1,3 @@
+# Legacy hosted builds copy /sdk from this named build context.
+*
+!sdk/

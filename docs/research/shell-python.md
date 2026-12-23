@@ -4,7 +4,7 @@
 
 ## Where composition happens
 
-1. [Load](../../shell/src/activation.py) the pinned web manifests before serving the workspace. Use [Starlette lifespan](https://starlette.dev/lifespan/) for startup. Validate route ownership, the home route, SDK versions and asset paths together.
+1. [Load](../../modules/shell/apps/api/src/activation.py) the pinned web manifests before serving the workspace. Use [Starlette lifespan](https://starlette.dev/lifespan/) for startup. Validate route ownership, the home route, SDK versions and asset paths together.
 2. Compile one Jinja template. For each route, render the navigation and route data as workspace JSON alongside the import map, styles and module preloads. Use HTML autoescaping and [`tojson`](https://jinja.palletsprojects.com/en/stable/templates/#jinja-filters.tojson) for JSON in script tags. Prepare identity and gzip bytes once per revision. Publish the complete route table together. Keep the last valid revision if a reload fails.
 3. Match the requested path and return the prepared bytes, preserving the revision, encoding and cache headers. The first response lets the browser start loading the selected React entry immediately. The products still render their own UI. If access becomes personalized, isolate prepared data by authorization scope before serving it.
 4. Keep one worker per container initially. A reload must reach every worker or replica before the revision is considered active.
@@ -46,4 +46,4 @@ For the proxy comparison, both hosts discovered the same local product. Sixteen 
 
 Both hosts met the 10 ms warm document target. Python has less throughput headroom, higher memory use and a longer startup. Keep readiness tied to manifest activation and size deployments from actual concurrency and stream duration.
 
-Run `make test-shell` from the platform root for [validation and recovery tests](../../shell/tests/test_workspace.py), [live proxy checks](../../shell/tests/test_hosted.py) and [Chrome checks](../../shell/web/verify.mjs). Run `make test-products` for a disposable deployment with Registrar, Ontology, Analytics and Explorer.
+Run `make test-shell` from the platform root for [validation and recovery tests](../../modules/shell/apps/api/tests/test_workspace.py), [live proxy checks](../../modules/shell/apps/api/tests/test_hosted.py) and [Chrome checks](../../modules/shell/apps/web/verify.mjs). Run `make test-products` for a disposable deployment with Registrar, Ontology, Analytics and Explorer.

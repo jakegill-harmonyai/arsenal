@@ -2,7 +2,7 @@
 
 **Implemented in the workspace · 20 December 2026**
 
-See the [workspace setup](../../shell/README.md#analytics-and-ontology), [application read tests](../../ontology/tests/api/test_application_reads.py) and [browser workflow](../../tests/integration/verify-contracts.mjs). Each backend needs its own registration in Registrar. The isolated shell suite supplies test registrations automatically.
+See the [workspace setup](../../modules/shell/README.md#analytics-and-ontology), [application read tests](../../modules/ontology/apps/api/tests/api/test_application_reads.py) and [browser workflow](../../tests/integration/verify-contracts.mjs). Each backend needs its own registration in Registrar. The isolated shell suite supplies test registrations automatically.
 
 An FDE should be able to open **Registrar → Applications → Contract**, change which resources an application receives and see the result on the product's next read. The [first delivery](../architecture/registrar.md#first-delivery) saves those choices. This sprint connects them to Analytics and Explorer.
 
@@ -25,9 +25,9 @@ Read-only checks through the shell on port 5391 on 20 December 2026 gave these r
 | `registrar/api/registrar/resources` | Two datasets, three object types and two links |
 | `ontology/api/ontology/publications` and `analytics/api/analytics/catalog/schemas` | Ontology returns six publications. Analytics lists all six as tables. |
 
-The [Contract editor inventory](../../ontology/src/services/ontology/contract/service.py) offers `failures_by_site@1` and `production_plan@1` as datasets. It represents the remaining outputs through `ProductionLot`, `Inspection`, `Gauge`, `Inspection.subject` and `InspectedWith`. The [Analytics adapter](https://github.com/jakegill-harmonyai/product-catalog/blob/main/analytics/apps/api/src/services/analytics/catalog/ontology.py) previously listed `subjects@1`, `observations@1`, `gauges@1` and `lot_gauges@1` as independently queryable tables. The [publication and run routes](../../ontology/src/routes/ontology/router.py) currently operate across the installation.
+The [Contract editor inventory](../../modules/ontology/apps/api/src/services/ontology/contract/service.py) offers `failures_by_site@1` and `production_plan@1` as datasets. It represents the remaining outputs through `ProductionLot`, `Inspection`, `Gauge`, `Inspection.subject` and `InspectedWith`. The [Analytics adapter](https://github.com/jakegill-harmonyai/product-catalog/blob/main/analytics/apps/api/src/services/analytics/catalog/ontology.py) previously listed `subjects@1`, `observations@1`, `gauges@1` and `lot_gauges@1` as independently queryable tables. The [publication and run routes](../../modules/ontology/apps/api/src/routes/ontology/router.py) currently operate across the installation.
 
-[Explorer](https://github.com/jakegill-harmonyai/product-catalog/blob/main/explorer/README.md#ontology-service) has a service URL and client dependency. Its source picker reads publications independently of chat. [Registrar preview](../../registrar/src/services/ontology.py) reads from the full inventory, including backing pipelines. Verify the saved selection from the product itself.
+[Explorer](https://github.com/jakegill-harmonyai/product-catalog/blob/main/explorer/README.md#ontology-service) has a service URL and client dependency. Its source picker reads publications independently of chat. [Registrar preview](../../modules/registrar/apps/api/src/services/ontology.py) reads from the full inventory, including backing pipelines. Verify the saved selection from the product itself.
 
 ## How a backend selects its Contract
 
@@ -40,20 +40,20 @@ ONTOLOGY_URL=http://ontology-api:8000
 ONTOLOGY_APPLICATION_ID=<registration UUID>
 ```
 
-Each backend builds the [existing client's](../../ontology/sdk/src/ontology_sdk/client.py) base URL as `{ONTOLOGY_URL}/applications/{application_id}`. The client already appends `/ontology`. This keeps the client generic and lets two instances of the same image use different Contracts. The browser continues to call its product API.
+Each backend builds the [existing client's](../../modules/ontology/apps/sdk/src/ontology_sdk/client.py) base URL as `{ONTOLOGY_URL}/applications/{application_id}`. The client already appends `/ontology`. This keeps the client generic and lets two instances of the same image use different Contracts. The browser continues to call its product API.
 
 ```text
 GET  /applications/{application_id}/ontology/publications
 POST /applications/{application_id}/ontology/publications/production_plan@1/query
 ```
 
-These [Ontology routes](../../ontology/src/routes/ontology/applications.py) serve the application. The UUID selects the Contract locally, without a registration lookup on each request. Registrar and the Ontology authoring UI retain their existing installation-wide routes for resource discovery and previews. Changing a saved selection requires no backend restart, pipeline refresh or Shipyard revision.
+These [Ontology routes](../../modules/ontology/apps/api/src/routes/ontology/applications.py) serve the application. The UUID selects the Contract locally, without a registration lookup on each request. Registrar and the Ontology authoring UI retain their existing installation-wide routes for resource discovery and previews. Changing a saved selection requires no backend restart, pipeline refresh or Shipyard revision.
 
 ## Implementation steps
 
 ### 1. Serve datasets through the Contract
 
-Add a read router to [Ontology](../../ontology/src/main.py) and publish its OpenAPI schema. Reuse the [editor's resource classification](../../ontology/src/services/ontology/contract/service.py) and [publication readers](../../ontology/src/services/ontology/publication/service.py). Keep the application routes limited to product reads. Give the handlers distinct operation names.
+Add a read router to [Ontology](../../modules/ontology/apps/api/src/main.py) and publish its OpenAPI schema. Reuse the [editor's resource classification](../../modules/ontology/apps/api/src/services/ontology/contract/service.py) and [publication readers](../../modules/ontology/apps/api/src/services/ontology/publication/service.py). Keep the application routes limited to product reads. Give the handlers distinct operation names.
 
 Read the latest saved revision once per request. Intersect the provided resources with available publications before opening any Iceberg data. Use a set-based lookup and keep one run per batch. No calls to Registrar or the hub belong on this path.
 
@@ -72,9 +72,9 @@ Current reads pick up a refresh of the same definition. Pinned reads continue to
 
 Show a copyable `ONTOLOGY_APPLICATION_ID` setting in Registrar's existing **Overview**. Use the same [Shipyard workflow](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/local.md#workspace) on every spoke. Supply the two IDs independently in the installation selections. Preserve each instance's configuration across restarts. Keep customer values out of source control.
 
-Configure the [Analytics adapter](https://github.com/jakegill-harmonyai/product-catalog/blob/main/analytics/apps/api/src/services/analytics/catalog/service.py) once for all Ontology reads. Verify the picker, assistant catalog, chart queries, exports and saved run IDs. Keep local semantic tables independent. Review saved content that uses backing tables. The [two shipped dashboards](../../examples/dashboards) use only the two selectable datasets.
+Configure the [Analytics adapter](https://github.com/jakegill-harmonyai/product-catalog/blob/main/analytics/apps/api/src/services/analytics/catalog/service.py) once for all Ontology reads. Verify the picker, assistant catalog, chart queries, exports and saved run IDs. Keep local semantic tables independent. Review saved content that uses backing tables.
 
-For [the isolated workspace test](../../shell/Makefile), seed ERP publications, register the two apps through Registrar, save the example Contracts and supply the returned IDs to the product backends before installing example dashboards. Reuse those registrations in [Registrar test](../../tests/integration/verify-registrar.mjs) to avoid a duplicate installation. Leave registration and selection manual in the shared workspace.
+For [the isolated workspace test](../../modules/shell/Makefile), seed ERP publications, register the two apps through Registrar, save the example Contracts and supply the returned IDs to the product backends. Reuse those registrations in [Registrar test](../../tests/integration/verify-registrar.mjs) to avoid a duplicate installation. Leave registration and selection manual in the shared workspace.
 
 ### 3. Connect Explorer
 
@@ -84,9 +84,9 @@ Add an Ontology source picker and a bounded row preview through Explorer's own A
 
 Use the same application route prefix for object types, object reads, link types, relationships and paginated traversal. Require the selected object type for a direct read. A link needs its own selection and both endpoint types. Recheck these on every page and in both directions.
 
-Test the foreign key `Inspection.subject` and the join table behind `InspectedWith`. When a relationship is withheld, omit both the relationship and its [backing reference](../../ontology/examples/observations.yaml) from the [object response](../../ontology/src/services/ontology/publication/service.py). Verify that selecting an object alone never adds its underlying dataset to Analytics.
+Test the foreign key `Inspection.subject` and the join table behind `InspectedWith`. When a relationship is withheld, omit both the relationship and its [backing reference](../../modules/ontology/apps/api/examples/observations.yaml) from the [object response](../../modules/ontology/apps/api/src/services/ontology/publication/service.py). Verify that selecting an object alone never adds its underlying dataset to Analytics.
 
-The [saved selection](../../ontology/src/schemas/ontology/contract.py) records kind, name and provision status. A reused name can point at a different definition. Store a fingerprint of the exposed schema and link endpoints with each provided resource. Flag changed definitions for review in Registrar and omit them from product reads until confirmed. Exclude run IDs and row refreshes from the comparison. Review older selections that lack a definition reference.
+The [saved selection](../../modules/ontology/apps/api/src/schemas/ontology/contract.py) records kind, name and provision status. A reused name can point at a different definition. Store a fingerprint of the exposed schema and link endpoints with each provided resource. Flag changed definitions for review in Registrar and omit them from product reads until confirmed. Exclude run IDs and row refreshes from the comparison. Review older selections that lack a definition reference.
 
 ## Completion checks
 

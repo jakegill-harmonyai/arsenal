@@ -38,7 +38,7 @@ Product backends [query Ontology over HTTP per request](ontology.md#http-between
 
 Shipyard remains useful for applications that use neither the shell nor the ontology. Its deployment engine checks software versions and dependencies. An FDE edits [Contracts](ontology.md#contracts) in Registrar inside the spoke. Ontology stores them. Caller-specific enforcement remains deferred. Each application owns its workflow and private state.
 
-**The customer owns the shared business model.** The spoke keeps the [definitions](ontology-metamodel.md#platform-managed-ontology) of Pump and Inspection, the relationship between them and mappings to the pipelines that supply their data. An FDE can [discover and change that model](../../ontology/README.md#manage-the-ontology) from a fresh workstation without checking out a repository or redeploying the application. A product team can ship a reusable interface or pipeline template. The customer decides how to use it and when to adopt changes.
+**The customer owns the shared business model.** The spoke keeps the [definitions](ontology-metamodel.md#platform-managed-ontology) of Pump and Inspection, the relationship between them and mappings to the pipelines that supply their data. An FDE can [discover and change that model](../../modules/ontology/README.md#manage-the-ontology) from a fresh workstation without checking out a repository or redeploying the application. A product team can ship a reusable interface or pipeline template. The customer decides how to use it and when to adopt changes.
 
 ## Compute runtimes in the Catalog
 
@@ -50,7 +50,7 @@ For example, a fleet operator might use DuckDB for routine reporting and Spark f
 
 An FDE should be able to select **Inspections** once and see its workloads and deployment requirements. A feature release groups existing [Catalog products](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/catalog.md) into a tested combination. Its frontend and API keep their own versions, images and rollout health. Shared services can satisfy multiple features.
 
-Shipyard implements this grouping as an [application release](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/applications.md). Its inputs cover service versions, settings and Secret references. The FDE maps data requirements separately in Registrar. Fork provenance remains future work.
+Shipyard implements this grouping as an [application release](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/applications.md). The [platform release](../../deploy/README.md) uses the same mechanism for Shell, Ontology and Registrar. Business applications select their own versions and bind to the installed platform through service, setting and Secret inputs. The FDE maps data requirements separately in Registrar. Fork provenance remains future work.
 
 An illustrative feature manifest might look like this. The fields describe the proposed contract and are outside today's `hubctl` schema.
 

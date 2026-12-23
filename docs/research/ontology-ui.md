@@ -1,10 +1,10 @@
 # Ontology frontend case study and V1 requirements
 
-**Current scope.** [Ontology and Pipelines](../../ontology/web/README.md) are read-only. Ontology covers object types, properties, link types and interfaces. Pipelines shows lineage and previews for all outputs, including [standalone datasets](../architecture/ontology.md#datasets-and-the-ontology) with their own columns and measures. The editing and customer selection workflows below are historical proposals.
+**Current scope.** [Ontology and Pipelines](../../modules/ontology/apps/web/README.md) are read-only. Ontology covers object types, properties, link types and interfaces. Pipelines shows lineage and previews for all outputs, including [standalone datasets](../architecture/ontology.md#datasets-and-the-ontology) with their own columns and measures. The editing and customer selection workflows below are historical proposals.
 
 **Original proposal.** Give forward-deployed engineers (FDEs) two views in the customer's environment. **Definitions** explains what an installed product requires. **Mappings** lets the FDE satisfy that requirement with local Iceberg data and verify the result. An engineer can move in either direction with the customer, contract version and selected field preserved.
 
-Product engineers own the versioned definition and calculation. FDEs own the customer binding. For V1, assume the raw tables already exist and that product authors supply the business meaning of fields. The [metamodel](../architecture/ontology-metamodel.md) describes the wider vocabulary. The [inspection contract](../../ontology/examples/inspections.yaml) defines the first working scope.
+Product engineers own the versioned definition and calculation. FDEs own the customer binding. For V1, assume the raw tables already exist and that product authors supply the business meaning of fields. The [metamodel](../architecture/ontology-metamodel.md) describes the wider vocabulary. The [inspection contract](../../modules/ontology/apps/api/examples/inspections.yaml) defines the first working scope.
 
 ## How the reference products handle the work
 
@@ -77,15 +77,15 @@ A sample can expose a bad rule. Only a full run can establish coverage for its p
 
 ## Acceptance case for the first release
 
-Use the [seed records](../../ontology/examples/seed.py) and [expected results](../../ontology/README.md) in two separate customer environments. Both use `failures_by_site@1`. The FDE should be able to reproduce both bindings through the UI without editing YAML, SQL or product code.
+Use the [seed records](../../modules/ontology/apps/api/examples/seed.py) and [expected results](../../modules/ontology/README.md) in two separate customer environments. Both use `failures_by_site@1`. The FDE should be able to reproduce both bindings through the UI without editing YAML, SQL or product code.
 
-1. **[Fleet](../../ontology/examples/fleet.yaml).** Match `(fleet_id, vehicle)` using `finished_at`. An assignment includes its start and excludes its end. An empty end stays open. Inspection `a` resolves to North. Inspection `b`, at the exact transfer instant, resolves to South. North has one failed inspection, two failed checks and one check with open work despite three orders. South has one failed check and zero with open work.
+1. **[Fleet](../../modules/ontology/apps/api/examples/fleet.yaml).** Match `(fleet_id, vehicle)` using `finished_at`. An assignment includes its start and excludes its end. An empty end stays open. Inspection `a` resolves to North. Inspection `b`, at the exact transfer instant, resolves to South. North has one failed inspection, two failed checks and one check with open work despite three orders. South has one failed check and zero with open work.
 2. **Break and repair the lookup.** Drop `fleet_id`. Vehicle 42 exists in two fleets. Show both candidate assignments for the affected inspection. In a separate test, introduce a gap in the assignment dates and show the unmatched row. Both errors must prevent publication, preserve the previous result and link to the offending rule.
-3. **[Manufacturer](../../ontology/examples/manufacturer.yaml).** Map `raw.quality_log.plant` directly to the same site field. Omit orders. Mill has one failed inspection and one failed check. Show open work as **Unavailable**. A configured orders table that becomes unreadable must instead fail the run.
+3. **[Manufacturer](../../modules/ontology/apps/api/examples/manufacturer.yaml).** Map `raw.quality_log.plant` directly to the same site field. Omit orders. Mill has one failed inspection and one failed check. Show open work as **Unavailable**. A configured orders table that becomes unreadable must instead fail the run.
 
 ## Service dependencies and scope
 
-The [runner](../../ontology/src/ontology/runner.py) already pins snapshots, validates data and records publications. Confirm these additional frontend needs against the service API before implementation.
+The [runner](../../modules/ontology/apps/api/src/ontology/runner.py) already pins snapshots, validates data and records publications. Confirm these additional frontend needs against the service API before implementation.
 
 - Read installed definitions, declared business meaning and consumers, source schemas and snapshot identities. The example contract gives types and keys. Explaining why three orders count once requires explicit measure documentation.
 - Persist incomplete drafts separately from executable revisions, detect concurrent edits and retrieve the binding behind the published result.

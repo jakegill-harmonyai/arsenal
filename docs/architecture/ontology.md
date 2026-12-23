@@ -6,7 +6,7 @@ An inspector records a failed check. At a manufacturer, that result may identify
 
 This document describes the proposed data architecture for the [product vision](vision.md). The [application shell](shell.md#application-installation) already hosts Analytics and AI Search locally. Each has its own PostgreSQL database. Analytics now consumes the published semantic catalog. Generic AI Search integration and automated actions remain future work.
 
-The [proposed metamodel](ontology-metamodel.md) defines what a product can require, what the FDE binds and how to validate each capability. The first startup imports customer types and links from the registry. FDEs can discover and revise the resulting model through the [management API](../../ontology/docs/ontology-management.md). PostgreSQL holds the versioned metadata. Iceberg holds the raw and published records.
+The [proposed metamodel](ontology-metamodel.md) defines what a product can require, what the FDE binds and how to validate each capability. The first startup imports customer types and links from the registry. FDEs can discover and revise the resulting model through the [management API](../../modules/ontology/docs/ontology-management.md). PostgreSQL holds the versioned metadata. Iceberg holds the raw and published records.
 
 ## How data moves through a spoke
 
@@ -52,7 +52,7 @@ A dataset answers a question at a particular grain. The ontology describes busin
 
 The site key identifies a row in that report. Creating a Site object type would require its own identity and definition. The report's measures belong to its columns. Analytics can query them through the semantic catalog, and another application can consume the same publication.
 
-A dataset may draw on ontology facts, additional sources or both. For example, a future pipeline could join inspections to an ERP shift calendar to calculate failures by shift. That dependency belongs in lineage. The current [factory pipeline](../../ontology/examples/inspections.yaml) reads mapped ERP inputs directly. Reading a published object set as a pipeline input remains future work.
+A dataset may draw on ontology facts, additional sources or both. For example, a future pipeline could join inspections to an ERP shift calendar to calculate failures by shift. That dependency belongs in lineage. The current [factory pipeline](../../modules/ontology/apps/api/examples/inspections.yaml) reads mapped ERP inputs directly. Reading a published object set as a pipeline input remains future work.
 
 [Foundry](https://www.palantir.com/docs/foundry/pipeline-builder/navigation) groups datasets, object types and link types as distinct pipeline outputs. [C3 AI](https://docs.c3.ai/docs/platform/8.12/topic/di-data-map-transform-source) distinguishes source schemas from application entity types. Our two views keep dataset inspection in Pipelines and business definitions in Ontology.
 
@@ -105,13 +105,13 @@ These patterns describe how a feature reads data. An FDE need not choose a mode.
 
 ### What works today
 
-The [Python client](../../ontology/sdk/README.md) uses the application's configured base URL. The [application routes](../../ontology/src/routes/ontology/applications.py) apply saved selections to discovery, queries, batches, extracts, direct object reads and link traversal. Registrar uses the full installation inventory for editing and previews. Authentication, service identity and user identity remain deferred.
+The [Python client](../../modules/ontology/apps/sdk/README.md) uses the application's configured base URL. The [application routes](../../modules/ontology/apps/api/src/routes/ontology/applications.py) apply saved selections to discovery, queries, batches, extracts, direct object reads and link traversal. Registrar uses the full installation inventory for editing and previews. Authentication, service identity and user identity remain deferred.
 
 **First acceptance case.** Give Analytics and Explorer separate Contracts in the same factory installation. Include *Production plan* in the Analytics Contract alone. Verify that Explorer can neither list it nor query it by a known ID. Share it with Explorer, confirm a read, withdraw it and repeat both checks. Analytics must keep working throughout, with no redeployment or changes to either pipeline.
 
 ## HTTP between products and Ontology
 
-**Decision.** Each product backend reads Ontology over HTTP when a request needs business data. Use the [OpenAPI contract](../../ontology/openapi.json) inside the spoke. The browser calls its product API. The hub stays outside the request path.
+**Decision.** Each product backend reads Ontology over HTTP when a request needs business data. Use the [OpenAPI contract](../../modules/ontology/apps/api/openapi.json) inside the spoke. The browser calls its product API. The hub stays outside the request path.
 
 Products persist only the transactional state they need to operate. They can store object references, query definitions and run IDs as part of that state. They never maintain replicas of Ontology data. In the other direction, Ontology can read committed facts that a product exposes through its [output contract](#what-a-product-declares).
 
@@ -119,11 +119,11 @@ The SDK should support fetching related data in one request where possible. Reso
 
 Configure each backend with the spoke-local service URL. For example, a Kubernetes Service named `ontology-api` exposing port 8000 in the same namespace could use `ONTOLOGY_URL=http://ontology-api:8000`. Shipyard resolves the declared service binding into that URL. Each installation has its own registry, ledger and warehouse. The SDK, routes and UI use that installation directly. There is no account switch in Ontology.
 
-OpenAPI describes how to call the service. A versioned pipeline describes what each row represents, its key, fields and measures. The [shared Python SDK](../../ontology/sdk/README.md) handles the HTTP calls while each product chooses the resources it supports. Keep customer-specific source mappings in Ontology.
+OpenAPI describes how to call the service. A versioned pipeline describes what each row represents, its key, fields and measures. The [shared Python SDK](../../modules/ontology/apps/sdk/README.md) handles the HTTP calls while each product chooses the resources it supports. Keep customer-specific source mappings in Ontology.
 
 ### One publication, two consumers
 
-Suppose an Analytics dashboard shows failed checks by depot and a user asks Explorer how many have open work. Both need the same [`failures_by_site@1` definition](../../ontology/examples/inspections.yaml) and the same published run.
+Suppose an Analytics dashboard shows failed checks by depot and a user asks Explorer how many have open work. Both need the same [`failures_by_site@1` definition](../../modules/ontology/apps/api/examples/inspections.yaml) and the same published run.
 
 | Existing HTTP operation | When to use it |
 | --- | --- |
@@ -132,11 +132,11 @@ Suppose an Analytics dashboard shows failed checks by depot and a user asks Expl
 | `POST /ontology/publications/failures_by_site@1/batch` | Resolve several queries against one publication run. |
 | `POST /ontology/publications/failures_by_site@1/extract` | Read a complete, bounded Arrow result at a selected run for local computations. |
 
-In the [fleet example](../../ontology/tests/api/test_service.py), North has one failed inspection, two failed checks and one check with open work. Three open orders belong to that single check. Ontology counts it once. If the customer supplies no order source, the measure is unavailable (`null`). A known count of zero means no failed checks have open work.
+In the [fleet example](../../modules/ontology/apps/api/tests/api/test_service.py), North has one failed inspection, two failed checks and one check with open work. Three open orders belong to that single check. Ontology counts it once. If the customer supplies no order source, the measure is unavailable (`null`). A known count of zero means no failed checks have open work.
 
 ### Product integration
 
-- **Analytics** stores dashboard and report definitions, formulas, filters and settings. The [catalog adapter](https://github.com/jakegill-harmonyai/product-catalog/blob/main/analytics/apps/api/src/services/analytics/catalog/ontology.py) discovers published versions at runtime. The picker, compiler and assistant read the same semantic definitions. Each open canvas pins a run per publication for chart and table requests. Supported aggregates run in Ontology. The existing SQL engine can use bounded, request-local inputs for more complex operations. [Factory dashboards](../../examples/dashboards) are examples of saved application content.
+- **Analytics** stores dashboard and report definitions, formulas, filters and settings. The [catalog adapter](https://github.com/jakegill-harmonyai/product-catalog/blob/main/analytics/apps/api/src/services/analytics/catalog/ontology.py) discovers published versions at runtime. The picker, compiler and assistant read the same semantic definitions. Each open canvas pins a run per publication for chart and table requests. Supported aggregates run in Ontology. The existing SQL engine can use bounded, request-local inputs for more complex operations.
 - **Explorer (AI Search)** offers a source picker and a ten-row preview. It remembers the last successfully previewed dataset and run for the application and owner. Opening Sources fetches the latest availability. Chat execution over Ontology data remains deferred. A future sandbox integration should fetch temporary inputs directly and keep uploads on the existing [persisted Arrow path](https://github.com/jakegill-harmonyai/product-catalog/blob/main/explorer/apps/api/src/services/analytics/explorer/dataset/service.py).
 
 ### Materialization and synchronization
@@ -205,7 +205,7 @@ An FDE can change mappings and rules independently of the product release. When 
 
 ## First proof and open decisions
 
-The [service runbook](../../ontology/README.md) demonstrates independent installations, subject navigation and reporting through FastAPI. The [implementation plan](../../ontology/PLAN.md) tracks the remaining acceptance cases. Explorer chat execution over Ontology data and operational actions are still pending.
+The [service runbook](../../modules/ontology/README.md) demonstrates independent installations, subject navigation and reporting through FastAPI. The [implementation plan](../../modules/ontology/PLAN.md) tracks the remaining acceptance cases. Explorer chat execution over Ontology data and operational actions are still pending.
 
 Verify each `PipelineDefinition` independently of its consumers, then use Analytics and AI Search as integration examples for Contracts. Keep dashboards, reports, conversations and uploaded files in their respective application stores.
 

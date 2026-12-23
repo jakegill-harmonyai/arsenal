@@ -19,10 +19,9 @@ x-ontology: &ontology
 
 services:
   shell:
-    build:
-      context: ../../shell
-      dockerfile: cmd/shell/Dockerfile
+    build: ../../modules/shell
     environment:
+      SHELL_BASE_WORKSPACE: ${SHELL_BASE_WORKSPACE:?Use the integration test runner}
       SHELL_WORKSPACE: ${SHELL_WORKSPACE:?Use the integration test runner}
     ports:
       - "127.0.0.1:${TEST_PORT:-0}:8080"
@@ -37,7 +36,7 @@ services:
       POSTGRES_PASSWORD: local-development
   ontology-api:
     <<: *ontology
-    build: ../../ontology
+    build: ../../modules/ontology/apps/api
     depends_on:
       ontology-db: {condition: service_healthy}
   ontology-worker:
@@ -49,10 +48,10 @@ services:
       ontology-api: {condition: service_healthy}
   ontology-web:
     build:
-      context: ../../ontology/web
+      context: ../../modules/ontology/apps/web
       dockerfile: Dockerfile.hosted
       additional_contexts:
-        shell: ../../shell
+        shell-sdk: ../../modules/shell/apps/sdk
     environment:
       API_ORIGIN: http://ontology-api:8000
     depends_on:
@@ -64,7 +63,7 @@ services:
       POSTGRES_USER: registrar
       POSTGRES_PASSWORD: local-development
   registrar-api:
-    build: ../../registrar
+    build: ../../modules/registrar/apps/api
     environment:
       DATABASE_URL: postgresql://registrar:local-development@registrar-db:5432/registrar
       ONTOLOGY_URL: http://ontology-api:8000
@@ -72,10 +71,10 @@ services:
       registrar-db: {condition: service_healthy}
   registrar-web:
     build:
-      context: ../../registrar/web
+      context: ../../modules/registrar/apps/web
       dockerfile: Dockerfile.hosted
       additional_contexts:
-        shell: ../../shell
+        shell-sdk: ../../modules/shell/apps/sdk
     environment:
       API_ORIGIN: http://registrar-api:8000
     depends_on:

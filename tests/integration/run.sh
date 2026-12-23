@@ -24,8 +24,9 @@ project="platform-test-$$-$RANDOM"
 files=(-f compose.yaml)
 compose() { docker compose --env-file /dev/null -p "$project" "${files[@]}" "$@"; }
 workspace() {
+  SHELL_BASE_WORKSPACE=$(node workspace.mjs base)
   SHELL_WORKSPACE=$(node workspace.mjs "$1")
-  export SHELL_WORKSPACE
+  export SHELL_BASE_WORKSPACE SHELL_WORKSPACE
   if ! compose up --build --detach --wait; then
     compose logs --tail 60 shell
     return 1
@@ -35,7 +36,7 @@ workspace() {
   [[ "$address" == 127.0.0.1:* ]]
   export WORKSPACE_PORT="${address##*:}"
   curl --retry 12 --retry-delay 1 --retry-connrefused --max-time 5 -fsS "http://$address/readyz" >/dev/null
-  node ../../shell/web/verify-workspace.mjs
+  node ../../modules/shell/apps/web/verify-workspace.mjs
 }
 trap 'compose down --volumes --remove-orphans' EXIT
 workspace core

@@ -1,0 +1,17 @@
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS build
+WORKDIR /platform/ontology/apps/web
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY . .
+COPY --from=shell-sdk / /platform/shell/apps/sdk/
+RUN npm run build && npm run build:hosted && mv dist/hosted /hosted
+
+FROM nginxinc/nginx-unprivileged:1.30-alpine
+ENV API_ORIGIN=http://ontology-api:8000
+COPY default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /platform/ontology/apps/web/dist/ /srv/web/
+COPY --from=build /hosted/assets/ /srv/web/assets/
+COPY --from=build /hosted/releases/ontology/ /srv/web/releases/ontology/
+EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=4s --start-period=5s --retries=3 \
+    CMD wget -q -T 3 -O /dev/null http://127.0.0.1:8080/health || exit 1

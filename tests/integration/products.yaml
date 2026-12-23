@@ -22,7 +22,7 @@ services:
     build:
       context: ${ANALYTICS_DIR}/apps/api
       additional_contexts:
-        ontology-sdk: ../../ontology/sdk
+        ontology-sdk: ../../modules/ontology/apps/sdk
         analytics-ui: ${ANALYTICS_DIR}/apps/web
     environment:
       ANALYTICS_TIMEZONE: UTC
@@ -38,7 +38,7 @@ services:
       context: ${ANALYTICS_DIR}/apps/web
       dockerfile: Dockerfile.hosted
       additional_contexts:
-        shell: ../../shell
+        shell: ../../modules/shell/apps
     environment:
       API_ORIGIN: http://analytics-api:8000
     depends_on:
@@ -52,7 +52,7 @@ services:
     build:
       context: ${EXPLORER_DIR}/apps/api
       additional_contexts:
-        ontology-sdk: ../../ontology/sdk
+        ontology-sdk: ../../modules/ontology/apps/sdk
     environment:
       ANALYTICS_TIMEZONE: UTC
       ONTOLOGY_URL: http://ontology-api:8000
@@ -66,7 +66,7 @@ services:
       context: ${EXPLORER_DIR}/apps/web
       dockerfile: Dockerfile.hosted
       additional_contexts:
-        shell: ../../shell
+        shell: ../../modules/shell/apps
     environment:
       API_ORIGIN: http://explorer-api:8000
     depends_on:

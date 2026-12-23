@@ -32,7 +32,7 @@ Install a runtime once and submit many runs against it. Keep temporary Spark pod
 
 Shipyard's [release constraints](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/deployment-policy.md#compatibility) check specific product versions on direct workload dependencies. Once packaged, a Spark product can satisfy a direct dependency. The current release schema cannot express a choice among compatible engines. Keep a pipeline's optional compute dependency scoped to that pipeline. Making the ontology service itself depend on Spark would block local-only deployments.
 
-The [ontology service](../../ontology/README.md) loads a local runtime inventory, stores binding revisions and queues runs in PostgreSQL. Its DuckDB and Spark Connect adapters can use the same retained Iceberg inputs. The two-engine compatibility tests require a configured Spark endpoint. Shipyard runtime provisioning, multi-node testing on object storage and remote job reconciliation remain open.
+The [ontology service](../../modules/ontology/README.md) loads a local runtime inventory, stores binding revisions and queues runs in PostgreSQL. Its DuckDB and Spark Connect adapters can use the same retained Iceberg inputs. The two-engine compatibility tests require a configured Spark endpoint. Shipyard runtime provisioning, multi-node testing on object storage and remote job reconciliation remain open.
 
 ## One pipeline in a spoke
 

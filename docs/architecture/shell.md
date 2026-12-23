@@ -1,6 +1,6 @@
 # Application shell
 
-**Decision.** Run one optional shell in the customer's spoke. Keep its source in the [Shell module](../../shell/README.md) of the platform repository. Release its image independently of the hosted applications. The shell presents the customer's workspace. Shipyard's existing web portal remains the operator's view of deployment and health.
+**Decision.** Run one optional shell in the customer's spoke. Keep its source in the [Shell module](../../modules/shell/README.md) of the platform repository. Pin its image alongside the built-in web modules in the [platform release](../../deploy/application.yaml). Business applications ship separately. The shell presents the customer's workspace. Shipyard's existing web portal remains the operator's view of deployment and health.
 
 The [product vision](vision.md) explains why independently delivered features and customer forks need to coexist. The [architecture research](../research/application-shell.md) covers Grafana, OpenMRS, browser loading and the Go versus Node measurements.
 
@@ -45,7 +45,7 @@ Use one origin behind the [spoke gateway](https://github.com/jakegill-harmonyai/
 
 ## Delivery sequence
 
-**First local build.** Serve a file-based application with independently compiled example products in `shell/`. Exercise direct links, query replacement, styling, cleanup, errors and revision changes against the running host in a browser. Allow local product files to stand in for gateway routes. Keep examples outside the shell image.
+**First local build.** Serve a file-based application with independently compiled example products in `modules/shell/`. Exercise direct links, query replacement, styling, cleanup, errors and revision changes against the running host in a browser. Allow local product files to stand in for gateway routes. Keep examples outside the shell image.
 
 **First real integration.** [Analytics and AI Search](#application-installation) now run behind a shared local gateway with their own PostgreSQL databases. Standalone development remains available for each product.
 
@@ -64,7 +64,7 @@ Use one origin behind the [spoke gateway](https://github.com/jakegill-harmonyai/
 
 The following records the original Go baseline. For the current host see [Python for the Shell host](../research/shell-python.md).
 
-The `shell/` directory includes a runnable host, SDK, two independent example builds and a Dockerfile. See the [Shell guide](../../shell/README.md) for the product interface and runtime variables. Run `make run` there and open [the example workspace](http://127.0.0.1:5390/). The asset register uses synthetic inventory. Inspections saves records in the browser and exercises the URL replacement required by the Analytics editor.
+The `modules/shell/` directory includes a runnable host, SDK, two independent example builds and a Dockerfile. See the [Shell guide](../../modules/shell/README.md) for the product interface and runtime variables. Run `make run` there and open [the example workspace](http://127.0.0.1:5390/). The asset register uses synthetic inventory. Inspections saves records in the browser and exercises the URL replacement required by the Analytics editor.
 
 On 19 December 2026, `make test` passed the Go race tests, static checks and headless Chrome checks. The Docker image also served both examples with product assets mounted read-only.
 
@@ -75,8 +75,8 @@ On 19 December 2026, `make test` passed the Go race tests, static checks and hea
 
 ## Application installation
 
-The [local workspace](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/local.md#workspace) uses the same Shipyard application lifecycle as an on-premises spoke. k3d supplies Kubernetes. The operator chooses the gateway and service addresses. Each application release supplies its own web manifest and navigation. Installing an application with a Shell binding updates the workspace declaration. The agent waits for the hosted services before rolling out Shell. Removing an application withdraws only its own entries.
+The [local workspace](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/local.md#workspace) uses the same Shipyard application lifecycle as an on-premises spoke. k3d supplies Kubernetes. The operator chooses the gateway and service addresses. The platform release supplies the base navigation in `SHELL_BASE_WORKSPACE`. Shipyard owns `SHELL_WORKSPACE` for separately installed applications. Each hosted application supplies its own web manifest. Installing an application with a Shell binding updates the workspace declaration. The agent waits for the hosted services before rolling out Shell. Removing an application withdraws only its own entries.
 
 Register an instance and map its inputs separately in [Registrar](registrar.md). Shipyard passes the operator-supplied application ID to the product backend through an ordinary setting. Changes to that instance's Contract take effect independently of installation. The [two existing products](https://github.com/jakegill-harmonyai/product-catalog/blob/main/README.md#install-the-data-applications) exercise this workflow.
 
-The [hosted Shell checks](../../shell/web/verify-workspace.mjs) follow the actual navigation and entry assets. The [product checks](../../tests/integration/verify-catalogs.mjs) compare each application's visible publications with the corresponding application-scoped Ontology response. Both checks are read-only. Tests that withdraw access or create synthetic registrations run in a disposable fixture.
+The [hosted Shell checks](../../modules/shell/apps/web/verify-workspace.mjs) follow the actual navigation and entry assets. The [product checks](../../tests/integration/verify-catalogs.mjs) compare each application's visible publications with the corresponding application-scoped Ontology response. Both checks are read-only. Tests that withdraw access or create synthetic registrations run in a disposable fixture.

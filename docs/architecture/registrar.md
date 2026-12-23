@@ -6,7 +6,7 @@ Open **Registrar → Applications** in the [shell](shell.md). It sits alongside 
 
 ## Catalog and Marketplace
 
-Shipyard delivers platform products such as the shell, Ontology and Registrar. Its Catalog tracks software releases, dependencies and distribution. An operational application such as Inspections can use platform interfaces and ship as ordinary images. Its local registration and data choices remain independent of deployment.
+Shipyard delivers Shell, Ontology and Registrar as [one application](../../deploy/README.md). Its Catalog tracks software releases, dependencies and distribution. An operational application such as Inspections can use platform interfaces and ship as ordinary images. Its local registration and data choices remain independent of deployment.
 
 Marketplace will initially be a feature of Registrar. Its job is to help an FDE discover, reuse or fork a solution. A portable package could include pinned image references, optional source, Ontology definitions, pipelines, dashboard templates, `ApplicationRequirements` and documentation. The publishing team decides what to share. Credentials, customer data and instance Contracts stay local.
 
@@ -16,7 +16,7 @@ Shipyard could transport a versioned package into a disconnected spoke without i
 
 ## Current scope
 
-Run [Registrar](../../registrar/README.md) from the local shell. The [case study](../research/registrar.md) explains the three registration paths. Installation references are entered manually. Forks record provenance only. The implemented views are Applications, Overview and Contract. The editor supports previews, explicit exclusions, a change review and optimistic concurrency. Analytics and AI Search use the saved Contract for Ontology reads. Applications use React frontends. Their teams choose the backend runtime, repository structure and development tools.
+Run [Registrar](../../modules/registrar/README.md) from the local shell. The [case study](../research/registrar.md) explains the three registration paths. Installation references are entered manually. Forks record provenance only. The implemented views are Applications, Overview and Contract. The editor supports previews, explicit exclusions, a change review and optimistic concurrency. Analytics and AI Search use the saved Contract for Ontology reads. Applications use React frontends. Their teams choose the backend runtime, repository structure and development tools.
 
 ## Register an application
 
@@ -44,7 +44,7 @@ The FDE makes the association explicitly. A shell entry, a healthy workload or a
 ### Register Gauge Calibration before writing code
 
 1. Register **Gauge Calibration** as a custom application. Open **Contract**. Registrar requests local publications and any saved Contract from Ontology.
-2. Select the `ProductionLot` and `Gauge` object types and the [Inspected With](../../ontology/docs/links.md) link type (`InspectedWith`). Preview a lot and the gauges used to inspect it. Include the *Failures by site* dataset and leave *Production plan* excluded.
+2. Select the `ProductionLot` and `Gauge` object types and the [Inspected With](../../modules/ontology/docs/links.md) link type (`InspectedWith`). Preview a lot and the gauges used to inspect it. Include the *Failures by site* dataset and leave *Production plan* excluded.
 3. Review **Provided** and **Not provided**. Ontology validates the selection, including both endpoints of the link. On save, Ontology stores the Contract against the registered instance ID. This is how Ontology learns about the consumer. It needs no inventory of other applications.
 4. Develop against those resources locally. Publish the tested [application release](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/applications.md) through Shipyard and link the installation to the existing registration. The application owns its calibration rules and transactions.
 
@@ -52,7 +52,7 @@ For an application that discovers data at runtime, the FDE can select resources 
 
 ## Runtime and ownership
 
-Registrar owns registration records and the editor. Ontology owns the authoritative Contract. Applications that need Ontology data call its [HTTP interface](../../ontology/README.md#application-contracts) from their backend using a client of their choice. Each backend uses its configured registration UUID to select its Contract. Ontology applies it to discovery, direct reads, queries, extracts and link traversal. The client never infers which application is running.
+Registrar owns registration records and the editor. Ontology owns the authoritative Contract. Applications that need Ontology data call its [HTTP interface](../../modules/ontology/README.md#application-contracts) from their backend using a client of their choice. Each backend uses its configured registration UUID to select its Contract. Ontology applies it to discovery, direct reads, queries, extracts and link traversal. The client never infers which application is running.
 
 Existing reads continue while Registrar or the hub is offline. Withdrawing a resource affects only that Contract and requires no rollout. The application keeps its saved references and reports unavailable data. Retirement must revoke access before deleting the registration. Uninstalling a workload and retiring an identity are separate operations.
 
@@ -60,13 +60,13 @@ Shipyard delivers software through its [spoke agent](https://github.com/jakegill
 
 ## Input mapping
 
-Within **Contract**, [Inputs](../development/input-mapping.md) groups required and optional inputs by capability. Application authors supply a JSON manifest. The FDE imports it, provides local resources under **Resources**, assigns fields explicitly, checks a preview and reviews the whole revision. The [factory dashboard](../../examples/inputs/README.md) demonstrates the workflow. Applications without a manifest continue to use discovery.
+Within **Contract**, [Inputs](../development/input-mapping.md) groups required and optional inputs by capability. Application authors supply a JSON manifest. The FDE imports it, provides local resources under **Resources**, assigns fields explicitly, checks a preview and reviews the whole revision. Applications without a manifest continue to use discovery.
 
-Ontology evaluates the draft and resolves [named inputs](../../ontology/README.md#named-application-inputs) on the application read path. Shipyard packages the services. Registration, assignment and application settings stay within the spoke.
+Ontology evaluates the draft and resolves [named inputs](../../modules/ontology/README.md#named-application-inputs) on the application read path. Shipyard packages the services. Registration, assignment and application settings stay within the spoke.
 
 ## Repository and delivery
 
-Keep the UI, API, registration storage and tests in the platform’s `registrar/` directory. Release it as a regular Shipyard application with a hosted shell entry. Use React, TypeScript, default shadcn components and Lucide in the UI. Test compatibility against versioned shell and Ontology interfaces. Each service owns its database and can release independently. Keep the integration small enough to test across repositories. A change to the Contract API must pass a test that loads, edits and saves a Contract through Registrar.
+Keep the UI, API, registration storage and tests in the platform’s `modules/registrar/` directory. Include the hosted entry in the platform workspace. Use React, TypeScript, default shadcn components and Lucide in the UI. Test compatibility against versioned shell and Ontology interfaces. Registrar owns its database and keeps separate API and web image pins. Keep the integration small enough to test across repositories. A change to the Contract API must pass a test that loads, edits and saves a Contract through Registrar.
 
 ## First delivery
 

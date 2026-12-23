@@ -7,14 +7,14 @@ export ANALYTICS_DIR EXPLORER_DIR
 test: test-compatibility test-shell test-ontology test-registrar
 
 test-shell:
-	$(MAKE) -C shell test
+	$(MAKE) -C modules/shell test
 
-test-ontology test-registrar: test-%: %/web/node_modules/.package-lock.json
-	cd $* && uv run --locked pytest -q
-	npm --prefix $*/web run lint
-	npm --prefix $*/web test
-	npm --prefix $*/web run build
-	npm --prefix $*/web run build:hosted
+test-ontology test-registrar: test-%: modules/%/apps/web/node_modules/.package-lock.json
+	cd modules/$*/apps/api && uv run --locked pytest -q
+	npm --prefix modules/$*/apps/web run lint
+	npm --prefix modules/$*/apps/web test
+	npm --prefix modules/$*/apps/web run build
+	npm --prefix modules/$*/apps/web run build:hosted
 
 %/node_modules/.package-lock.json: %/package-lock.json %/package.json
 	npm --prefix $* ci --no-audit --no-fund

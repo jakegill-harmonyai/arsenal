@@ -10,7 +10,7 @@ A reusable dashboard should be able to ask for inspection counts by site whereve
 2. Have Ontology evaluate a draft without writing it. For datasets check field types, nullability, key, grain and units. For object types check the interface and properties. For links check direction, both bound endpoint types and cardinality. Reuse these rules on save and on every application read.
 3. Add **Inputs** beside **Resources** under **Registrar → Applications → Contract**. Import the application author's JSON, inspect each capability, choose a provided resource and map logical names manually. Show a preview, compatibility and the effect on readiness. Include binding changes in the existing review and discard workflow.
 4. Expose ready inputs by logical name within the application's existing Ontology scope. Use the existing dataset query, batch and Arrow paths, and support object lookup and link traversal. Keep ordinary discovery available independently.
-5. Exercise the factory dashboard and test a second vocabulary, missing inputs, incompatible measures, stale definitions, withdrawal, an unchanged resource-only Contract and isolation across applications.
+5. Test a second vocabulary, missing inputs, incompatible measures, stale definitions, withdrawal, an unchanged resource-only Contract and isolation across applications.
 
 ## Decisions
 
@@ -21,10 +21,9 @@ A reusable dashboard should be able to ask for inspection counts by site whereve
 
 ## Verification
 
-- [API tests](../../ontology/tests/api/test_inputs.py) exercise an upgraded ledger, projected datasets with renamed columns, snapshot pins, object properties and link direction across real Iceberg publications.
-- The [browser workflow](../../tests/integration/verify-inputs.mjs) rejects a checks count assigned to an inspections measure. It then previews, saves and reloads a valid mapping, renders the five inspection visuals through Analytics and verifies withdrawal.
+- [API tests](../../modules/ontology/apps/api/tests/api/test_inputs.py) exercise an upgraded ledger, projected datasets with renamed columns, snapshot pins, object properties and link direction across real Iceberg publications.
 - Local Shipyard revision 58 reached ready and synced with all eleven workloads. The hosted preview returned the three factory sites. Both existing Contracts retained their selections and revisions. No dashboard or mapping was installed in the shared application.
 
 ## Acceptance walkthrough
 
-Use the [factory example](../../examples/inputs) with Analytics. Provide `failures_by_site@1`, map the four dashboard fields, then save and read the mapped dataset from Analytics. A count of checks cannot satisfy the inspections measure even though both are integers. Withdrawing that binding should leave direct access to any independently provided datasets intact. A second application should see only its own choices.
+Provide `failures_by_site@1` to Analytics and map the fields required by the application manifest. Save and read the mapped dataset. A count of checks cannot satisfy the inspections measure even though both are integers. Withdrawing that binding should leave direct access to any independently provided datasets intact. A second application should see only its own choices.

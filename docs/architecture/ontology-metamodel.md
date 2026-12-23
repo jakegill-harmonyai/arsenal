@@ -38,7 +38,7 @@ Ontology and Pipelines stay read-only in the UI. [Registrar](registrar.md) edits
 | Use of code | Role in this design |
 | --- | --- |
 | Manage a customer's ontology | The planned management SDK and MCP tools call the same API from the FDE's editor. The spoke retains drafts and revision history after the editor closes. |
-| Consume a customer's ontology | The [existing Python client](../../ontology/sdk/README.md) reads published data. Future generated types can reflect the definitions available to an application. Regenerating client code leaves the ontology unchanged. |
+| Consume a customer's ontology | The [existing Python client](../../modules/ontology/apps/sdk/README.md) reads published data. Future generated types can reflect the definitions available to an application. Regenerating client code leaves the ontology unchanged. |
 | Distribute reusable definitions | A product team could version interfaces, templates or example definitions in Git. Importing them would propose a local change. Updating the package would leave existing installations unchanged until reviewed. |
 
 For example, a Python class named `ProductionLot` could describe an object returned by the API. The class can be regenerated from the spoke. Editing that class has no effect on the installed type.
@@ -47,9 +47,9 @@ For example, a Python class named `ProductionLot` could describe an object retur
 
 The metadata operations of the Ontology API and its PostgreSQL catalog together serve the role of [Foundry’s Ontology Metadata Service](../research/foundry-ontology-as-code.md#how-this-maps-to-our-spoke). The same API also exposes object lookup, link traversal and dataset queries. DuckDB and Spark are [execution engines](../research/ontology-runtime.md). Switching a compatible pipeline between them should leave the ontology definition and application query unchanged.
 
-**Today.** The [management API](../../ontology/docs/ontology-management.md) stores immutable [relational revisions](../../ontology/src/models/ontology/management.py) in PostgreSQL. On first startup it imports legacy type and link declarations. The API and worker still load the [trusted operator inventory](../../ontology/src/lib/installation.py) for approved tables, connections, pipeline files and runtimes. Each [binding](../../ontology/src/services/ontology/binding/service.py) captures its pipeline definition and source mapping. A new run records both its binding and its ontology revision.
+**Today.** The [management API](../../modules/ontology/docs/ontology-management.md) stores immutable [relational revisions](../../modules/ontology/apps/api/src/models/ontology/management.py) in PostgreSQL. On first startup it imports legacy type and link declarations. The API and worker still load the [trusted operator inventory](../../modules/ontology/apps/api/src/lib/installation.py) for approved tables, connections, pipeline files and runtimes. Each [binding](../../modules/ontology/apps/api/src/services/ontology/binding/service.py) captures its pipeline definition and source mapping. A new run records both its binding and its ontology revision.
 
-For example, [the factory](../../ontology/examples/registry.spoke.yaml) and [the fleet](../../ontology/examples/registry.fleet.yaml) both use [`subjects@1`](../../ontology/examples/subjects.yaml). Its output has `ref` and `label` and implements `Inspectable@1`. The installed revision records whether `Inspection.subject` points to `ProductionLot` or `Vehicle`. Changing that target requires reviewing a proposal in the spoke.
+For example, [the factory](../../modules/ontology/apps/api/examples/registry.spoke.yaml) and [the fleet](../../modules/ontology/apps/api/examples/registry.fleet.yaml) both use [`subjects@1`](../../modules/ontology/apps/api/examples/subjects.yaml). Its output has `ref` and `label` and implements `Inspectable@1`. The installed revision records whether `Inspection.subject` points to `ProductionLot` or `Vehicle`. Changing that target requires reviewing a proposal in the spoke.
 
 ### Canonical representation
 
@@ -61,7 +61,7 @@ The [case study across three installations](../research/ontology-definition.md) 
 | API and export | Versioned JSON represents a change set or a snapshot. JSON Schema checks structure. The service resolves references, compatibility and effects on existing consumers. |
 | Business records | Runs pin inputs and the applicable revision. Iceberg snapshots identify the records. A refresh can change the records under an unchanged model. |
 
-The [metadata experiment](../research/ontology-definition.md#what-the-case-study-verified) reconstructed all three examples from JSON. The [management tests](../../ontology/tests/api/test_management.py) recover all three models after restarting without the original type and link declarations. See the [HTTP example](../../ontology/README.md#manage-the-ontology) for the current workflow. Management SDK syntax remains open.
+The [metadata experiment](../research/ontology-definition.md#what-the-case-study-verified) reconstructed all three examples from JSON. The [management tests](../../modules/ontology/apps/api/tests/api/test_management.py) recover all three models after restarting without the original type and link declarations. See the [HTTP example](../../modules/ontology/README.md#manage-the-ontology) for the current workflow. Management SDK syntax remains open.
 
 ## What the metamodel must express
 
@@ -230,4 +230,4 @@ For example, the fleet can bind `maintenance.follow_up@1` to an action owned by 
 
 Validate both customer configurations and the acceptance cases with a standalone mapping run. The `PipelineDefinition` must produce the same results regardless of the consumer, storage provider or supported executor. Keep executable query construction in trusted platform or product code.
 
-Analytics and AI Search will consume these versioned definitions and query the published data through the Ontology HTTP API. Preserve their private databases and separate upload permissions. The [service implementation plan](../../ontology/PLAN.md) tracks the working FastAPI and worker paths and the remaining metamodel requirements. The management SDK will build on the revision API. Generated application clients and the automation engine remain deferred.
+Analytics and AI Search will consume these versioned definitions and query the published data through the Ontology HTTP API. Preserve their private databases and separate upload permissions. The [service implementation plan](../../modules/ontology/PLAN.md) tracks the working FastAPI and worker paths and the remaining metamodel requirements. The management SDK will build on the revision API. Generated application clients and the automation engine remain deferred.

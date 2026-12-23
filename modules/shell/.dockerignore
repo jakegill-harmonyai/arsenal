@@ -1,0 +1,13 @@
+*
+!apps/api/pyproject.toml
+!apps/api/uv.lock
+!apps/api/src/
+!apps/sdk/
+!apps/web/package*.json
+!apps/web/tsconfig.json
+!apps/web/vite.config.ts
+!apps/web/src/
+!apps/web/static/document.html
+**/__pycache__/
+**/*.pyc
+**/.env*

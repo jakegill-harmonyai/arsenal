@@ -1,0 +1,173 @@
+name: platform-core
+version: "0.1.0"
+images:
+  ontology-api:
+    repository: products/ontology-api
+    digest: sha256:a47cea5dfddcd795780d0b4e417eb14f40538866cee65a2e611afeb401462226
+    chart: app
+    chartVersion: "0.3.0"
+    requires:
+      postgres: ">= 18, < 19"
+  ontology-worker:
+    repository: products/ontology-api
+    digest: sha256:a47cea5dfddcd795780d0b4e417eb14f40538866cee65a2e611afeb401462226
+    chart: ontology-worker
+    chartVersion: "0.1.1"
+    requires:
+      ontology-api: "= 0.3.15"
+      postgres: ">= 18, < 19"
+  ontology-web:
+    repository: products/ontology-web
+    digest: sha256:e719a21ae1087a192f1bfff7f46ec929c79a78f53250f8669eb543e15ef6c07f
+    chart: app
+    chartVersion: "0.3.0"
+    requires:
+      ontology-api: ">= 0.3.14, < 0.4.0"
+      ontology-worker: ">= 0.3.14, < 0.4.0"
+  registrar-api:
+    repository: products/registrar-api
+    chart: app
+    chartVersion: "0.3.0"
+    requires:
+      postgres: ">= 18, < 19"
+      ontology-api: ">= 0.3.15, < 0.4.0"
+  registrar-web:
+    repository: products/registrar-web-hosted
+    chart: app
+    chartVersion: "0.3.0"
+    requires:
+      registrar-api: ">= 0.1.3, < 0.2.0"
+  workspace:
+    repository: products/shell
+    chart: app
+    chartVersion: "0.3.0"
+components:
+  - name: ontology-db
+    product: postgres
+    version: "18.7-1"
+    values:
+      storage: 2Gi
+  - name: ontology-api
+    product: ontology-api
+    version: "0.3.15"
+    dependsOn: [ontology-db]
+    values:
+      port: 8000
+      healthPath: /health
+      runAsUser: 10001
+      runAsGroup: 10001
+      storage: {size: 5Gi, mountPath: /data}
+      env:
+        DATABASE_URL: "postgresql://"
+        ONTOLOGY_HOME: /data
+      secretEnv:
+        PGHOST: {secret: ontology-db, key: host}
+        PGPORT: {secret: ontology-db, key: port}
+        PGUSER: {secret: ontology-db, key: user}
+        PGPASSWORD: {secret: ontology-db, key: password}
+        PGDATABASE: {secret: ontology-db, key: dbname}
+      resources:
+        requests: {cpu: 250m, memory: 512Mi}
+        limits: {cpu: "2", memory: 2Gi}
+  - name: ontology-worker
+    product: ontology-worker
+    version: "0.3.15"
+    dependsOn: [ontology-api, ontology-db]
+    values:
+      api: ontology-api
+      databaseSecret: ontology-db
+  - name: ontology-web
+    product: ontology-web
+    version: "0.3.14"
+    dependsOn: [ontology-api, ontology-worker]
+    values:
+      port: 8080
+      healthPath: /health
+      runAsUser: 101
+      runAsGroup: 101
+      env:
+        API_ORIGIN: http://ontology-api:8000
+  - name: registrar-db
+    product: postgres
+    version: "18.7-1"
+    values:
+      storage: 2Gi
+  - name: registrar-api
+    product: registrar-api
+    version: "0.1.3"
+    dependsOn: [registrar-db, ontology-api]
+    values:
+      port: 8000
+      healthPath: /health
+      runAsUser: 10001
+      runAsGroup: 10001
+      env:
+        DATABASE_URL: "postgresql://"
+        ONTOLOGY_URL: http://ontology-api:8000
+      secretEnv:
+        PGHOST: {secret: registrar-db, key: host}
+        PGPORT: {secret: registrar-db, key: port}
+        PGUSER: {secret: registrar-db, key: user}
+        PGPASSWORD: {secret: registrar-db, key: password}
+        PGDATABASE: {secret: registrar-db, key: dbname}
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {cpu: "1", memory: 512Mi}
+  - name: registrar-web
+    product: registrar-web
+    version: "0.1.3"
+    dependsOn: [registrar-api]
+    values:
+      port: 8080
+      healthPath: /health
+      runAsUser: 101
+      runAsGroup: 101
+      env:
+        API_ORIGIN: http://registrar-api:8000
+  - name: workspace
+    product: shell
+    version: "0.1.1"
+    dependsOn: [ontology-web, registrar-web]
+    values:
+      port: 8080
+      healthPath: /readyz
+      env:
+        SHELL_WORKSPACE: "[]"
+        SHELL_BASE_WORKSPACE: |-
+          [
+            {
+              "id": "ontology",
+              "version": "0.3.14",
+              "basePath": "/ontology",
+              "group": "Data",
+              "navigation": [
+                {
+                  "route": "ontology",
+                  "label": "Ontology",
+                  "icon": "Boxes"
+                },
+                {
+                  "route": "pipelines",
+                  "label": "Pipelines",
+                  "icon": "Workflow"
+                }
+              ],
+              "service": "ontology-web",
+              "port": 8080
+            },
+            {
+              "id": "registrar",
+              "version": "0.1.3",
+              "basePath": "/registrar",
+              "group": "Platform",
+              "navigation": [
+                {
+                  "route": "applications",
+                  "label": "Registrar",
+                  "icon": "Layers"
+                }
+              ],
+              "service": "registrar-web",
+              "port": 8080
+            }
+          ]

@@ -6,15 +6,15 @@ An FDE should be able to declare a production lot type before connecting the ERP
 
 ## One inspection, three customers
 
-The same [subject](../../ontology/examples/subjects.yaml) and [inspection](../../ontology/examples/observations.yaml) pipeline definitions appear in three installations. The inspection pipeline requires a subject implementing `Inspectable@1`. Its output contains a string called `subject_ref`. Which kind of object does it identify?
+The same [subject](../../modules/ontology/apps/api/examples/subjects.yaml) and [inspection](../../modules/ontology/apps/api/examples/observations.yaml) pipeline definitions appear in three installations. The inspection pipeline requires a subject implementing `Inspectable@1`. Its output contains a string called `subject_ref`. Which kind of object does it identify?
 
 | Installation | Target of `Inspection.subject` | How the inspection gets the reference |
 | --- | --- | --- |
-| [Factory](../../ontology/examples/registry.spoke.yaml) | `ProductionLot` | [Lot number on the inspection](../../ontology/examples/erp/observations.yaml) |
-| [Fleet](../../ontology/examples/registry.fleet.yaml) | `Vehicle` | [Vehicle reference on the inspection](../../ontology/examples/fleet_observations.yaml) |
-| [Manufacturer](../../ontology/examples/registry.manufacturer.yaml) | `ProductionBatch` | [Lookup from inspection to batch](../../ontology/examples/manufacturer_observations.yaml) |
+| [Factory](../../modules/ontology/apps/api/examples/registry.spoke.yaml) | `ProductionLot` | [Lot number on the inspection](../../modules/ontology/apps/api/examples/erp/observations.yaml) |
+| [Fleet](../../modules/ontology/apps/api/examples/registry.fleet.yaml) | `Vehicle` | [Vehicle reference on the inspection](../../modules/ontology/apps/api/examples/fleet_observations.yaml) |
+| [Manufacturer](../../modules/ontology/apps/api/examples/registry.manufacturer.yaml) | `ProductionBatch` | [Lookup from inspection to batch](../../modules/ontology/apps/api/examples/manufacturer_observations.yaml) |
 
-The current [binding service](../../ontology/src/services/ontology/binding/service.py) saves a pipeline and source mapping. The [installation loader](../../ontology/src/lib/installation.py) supplies the concrete target and reverse role from the registry. Copying pipeline definitions into PostgreSQL alone would leave the question unanswered. The installed ontology must preserve **which type each role reaches**.
+The current [binding service](../../modules/ontology/apps/api/src/services/ontology/binding/service.py) saves a pipeline and source mapping. The [installation loader](../../modules/ontology/apps/api/src/lib/installation.py) supplies the concrete target and reverse role from the registry. Copying pipeline definitions into PostgreSQL alone would leave the question unanswered. The installed ontology must preserve **which type each role reaches**.
 
 ## What the platforms represent
 
@@ -81,7 +81,7 @@ The example below shows the logical definition an API could export for the facto
 The interface requires exactly one inspectable subject. The link picks a concrete target in this installation. A lot can have zero or more inspections. Define the link once and derive navigation in both directions. The reverse role adds no pipeline dependency.
 
 - **Identity.** The map key is a stable ID within its ontology and kind. A property's ID is scoped to its declaring type or interface. Keep IDs through display changes and reserve deleted IDs. An API name change needs compatibility review. An individual object is identified by its installation, type ID and `ref`. Two types can both have record `42`.
-- **Properties.** In V1, implementing an interface supplies its named members. Types may add local properties. Reject conflicting members and require explicit implementation even when shapes match. Start with the [existing scalar types](../../ontology/src/ontology/model.py) and required string key and title. Preserve nullability and units where declared.
+- **Properties.** In V1, implementing an interface supplies its named members. Types may add local properties. Reject conflicting members and require explicit implementation even when shapes match. Start with the [existing scalar types](../../modules/ontology/apps/api/src/ontology/model.py) and required string key and title. Preserve nullability and units where declared.
 - **Relationships.** Validate endpoint IDs, role uniqueness at each endpoint, target interfaces and allowed counts. Check actual references and multiplicities on data before publication. A business relationship can form a cycle. A pipeline execution dependency must remain acyclic.
 
 ### How rows supply those definitions
@@ -106,14 +106,14 @@ A separate mapping describes how each pipeline output populates the declared typ
 }
 ```
 
-Here `fields` maps logical properties to published columns. `subject_ref` supplies the link. Existing projections can still expose that column where allowed. The factory's separate [Inspected With](../../ontology/examples/lot_gauges.yaml) link uses a pair of columns, `lot_ref` and `gauge_ref`, on a dedicated output. Both strategies expose the same traversal API.
+Here `fields` maps logical properties to published columns. `subject_ref` supplies the link. Existing projections can still expose that column where allowed. The factory's separate [Inspected With](../../modules/ontology/apps/api/examples/lot_gauges.yaml) link uses a pair of columns, `lot_ref` and `gauge_ref`, on a dedicated output. Both strategies expose the same traversal API.
 
 Keep three decisions distinct.
 
 | Decision | Owner and artifact |
 | --- | --- |
-| How does an ERP column become a published field? | The pipeline author defines a [PipelineDefinition](../../ontology/src/ontology/model.py). The FDE selects raw columns and lookups in a pipeline binding. |
-| Which output supplies a business type or link? | The FDE assigns the output using the mapping above. A standalone dataset such as [Failures by site](../../ontology/examples/inspections.yaml) remains a dataset. |
+| How does an ERP column become a published field? | The pipeline author defines a [PipelineDefinition](../../modules/ontology/apps/api/src/ontology/model.py). The FDE selects raw columns and lookups in a pipeline binding. |
+| Which output supplies a business type or link? | The FDE assigns the output using the mapping above. A standalone dataset such as [Failures by site](../../modules/ontology/apps/api/examples/inspections.yaml) remains a dataset. |
 | Which resources may an application use? | The application author can declare [ApplicationRequirements](../architecture/ontology.md#contracts). Its Contract selects local resources and maps named inputs independently. |
 
 Keep SQL, runtime settings, credentials, application assignments and business records outside the definition. The [Ontology API](../architecture/ontology.md#http-between-products-and-ontology) handles queries. The [execution engines](../architecture/ontology-metamodel.md#service-responsibilities) are DuckDB and Spark.
@@ -131,7 +131,7 @@ Keep SQL, runtime settings, credentials, application assignments and business re
 
 **Review.** Resolve the full candidate against a specific base revision. Show affected types, bindings and application Contracts. Changing a display label preserves references. Replacing a key, narrowing a role or redirecting an existing link to a different type needs explicit migration review, even when both targets implement the same interface. Preserve existing Contract selections until reviewed. Never grant a replacement resource automatically.
 
-One migration detail matters for today's applications. In a separate check against the [Contract service](../../ontology/src/services/ontology/contract/service.py), changing only the run or source binding ID kept the same definition fingerprint. Substituting a hypothetical `subjects@2` for `subjects@1` changed it even with identical fields. A pipeline upgrade can therefore invalidate a selection, while a source remap can change its meaning undetected. Keep the current checks during migration. Show affected Contracts in the diff and require review of source or producer changes before activation.
+One migration detail matters for today's applications. In a separate check against the [Contract service](../../modules/ontology/apps/api/src/services/ontology/contract/service.py), changing only the run or source binding ID kept the same definition fingerprint. Substituting a hypothetical `subjects@2` for `subjects@1` changed it even with identical fields. A pipeline upgrade can therefore invalidate a selection, while a source remap can change its meaning undetected. Keep the current checks during migration. Show affected Contracts in the diff and require review of source or producer changes before activation.
 
 ### Relational storage and activation
 

@@ -17,13 +17,13 @@ Use [Analytics](https://github.com/jakegill-harmonyai/product-catalog/tree/main/
 
 | Concern | Platform expectation | Application team's choice |
 | --- | --- | --- |
-| Frontend | React. When hosted, implement the [shell module interface](../../shell/sdk/index.ts) and use the supplied navigation and API base. | Route structure, feature organization and local tooling. Our products demonstrate TypeScript, shadcn and Lucide. |
-| Backend | The React frontend calls its own backend for application operations. Use [application-scoped HTTP reads](../../ontology/README.md#application-contracts) for Ontology data. | Runtime, framework, internal routes, client library and persistence code. |
+| Frontend | React. When hosted, implement the [shell module interface](../../modules/shell/apps/sdk/index.ts) and use the supplied navigation and API base. | Route structure, feature organization and local tooling. Our products demonstrate TypeScript, shadcn and Lucide. |
+| Backend | The React frontend calls its own backend for application operations. Use [application-scoped HTTP reads](../../modules/ontology/README.md#application-contracts) for Ontology data. | Runtime, framework, internal routes, client library and persistence code. |
 | Transactions | The owning application decides which state changes are valid and commits them in its own store. | Schema, migrations, local startup and tests. PostgreSQL is the current example. |
 
 ## 2. Registration exists today
 
-The [registration interface](../../registrar/src/schemas/application.py) and [routes](../../registrar/src/routes/applications/router.py) already support custom, installed and fork registrations. [Overview](../../registrar/web/src/App.tsx) offers a copyable `ONTOLOGY_APPLICATION_ID` setting. The [Contract editor](input-mapping.md) handles resource selection and named inputs.
+The [registration interface](../../modules/registrar/apps/api/src/schemas/application.py) and [routes](../../modules/registrar/apps/api/src/routes/applications/router.py) already support custom, installed and fork registrations. [Overview](../../modules/registrar/apps/web/src/App.tsx) offers a copyable `ONTOLOGY_APPLICATION_ID` setting. The [Contract editor](input-mapping.md) handles resource selection and named inputs.
 
 **Proposed improvement for applications that consume Ontology.** Show a copyable example of the scoped HTTP request beside the existing ID. Use the application's chosen Ontology base URL. The URL reachable from a developer laptop may differ from the one reachable inside the spoke. Keep both in environment configuration.
 
@@ -32,7 +32,7 @@ GET /applications/{application_id}/ontology/publications
 GET /applications/{application_id}/ontology/inputs
 ```
 
-The first request lists visible datasets. The second describes named input readiness. An application that needs neither can skip both. The [editor preview](../../registrar/src/services/ontology.py) reads from the full inventory so an FDE can inspect a resource before sharing it. A scoped request shows the effect of the saved Contract. Only a request from the application environment also verifies the backend's connectivity and configuration.
+The first request lists visible datasets. The second describes named input readiness. An application that needs neither can skip both. The [editor preview](../../modules/registrar/apps/api/src/services/ontology.py) reads from the full inventory so an FDE can inspect a resource before sharing it. A scoped request shows the effect of the saved Contract. Only a request from the application environment also verifies the backend's connectivity and configuration.
 
 The UUID selects a Contract. Authentication and service identity remain deferred.
 

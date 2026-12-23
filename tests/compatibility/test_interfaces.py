@@ -28,7 +28,7 @@ def wire_schema(value):
 class PlatformInterfaces(unittest.TestCase):
     def test_application_contracts(self):
         """Both ends must accept the same values on save, evaluate and read."""
-        ontology, registrar = [read(f"{name}/openapi.json")["components"]["schemas"] for name in ("ontology", "registrar")]
+        ontology, registrar = [read(f"modules/{name}/apps/api/openapi.json")["components"]["schemas"] for name in ("ontology", "registrar")]
         for name in (
             "ApplicationRequirements", "Capability", "ApplicationInput", "InputField", "InputBinding",
             "ContractResource", "ContractWrite", "ContractRead", "InputEvaluation", "CapabilityStatus", "InputStatus",
@@ -42,8 +42,8 @@ class PlatformInterfaces(unittest.TestCase):
         for name in ("ontology", "registrar"):
             with self.subTest(product=name):
                 pin = entries[name]
-                declared = read(f"{name}/web/hosted/release.json")
-                released = read(f"{name}/deploy/releases/hosted/{pin['version']}.json")
+                declared = read(f"modules/{name}/apps/web/hosted/release.json")
+                released = read(f"deploy/releases/{name}/hosted/{pin['version']}.json")
                 for definition in (declared, released):
                     self.assertEqual((definition["id"], definition["version"]), (name, pin["version"]))
                     routes = {item["id"] for item in definition["routes"]}
@@ -52,7 +52,7 @@ class PlatformInterfaces(unittest.TestCase):
                 self.assertEqual(released["sdk"], 1)
 
     def test_local_document_links(self):
-        folders = ("docs", "examples", "registrar", "ontology", "shell", "skills")
+        folders = ("deploy", "docs", "modules", "skills")
         pages = list(ROOT.glob("*.md"))
         for folder in folders:
             for directory, children, files in os.walk(ROOT / folder):

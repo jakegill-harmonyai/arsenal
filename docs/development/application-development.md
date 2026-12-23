@@ -29,7 +29,7 @@ flowchart TD
 | 2. Initialization | Registrar records an instance and returns its stable ID. | Implemented. No repository, running service or release is required for a new application. |
 | 3. Transactions | The application's API validates and commits its records. React loads the saved result by ID. | Exercise the existing dashboard workflow in Analytics through a restart. |
 | 4. Outputs | The application owner selects committed facts for an independent reader. | Proposed first example uses a versioned PostgreSQL view. |
-| 5. Ingestion | The FDE configures an approved source, sync and pipeline. | Reuse the [existing connector](../../ontology/docs/connectors.md#configure-sql-reads) to trace a record to a publication. |
+| 5. Ingestion | The FDE configures an approved source, sync and pipeline. | Reuse the [existing connector](../../modules/ontology/docs/connectors.md#configure-sql-reads) to trace a record to a publication. |
 | 6. Consumption | The FDE provides the dataset through the consuming application's own Contract. | Reuse [input mapping](input-mapping.md) and check that a refresh counts the record once. |
 
 See the [case study](../research/application-development.md) and [steps 1–3 plan](application-registration.md). The proposed next step is to help the FDE verify which data the running application can read through its registration.
@@ -55,7 +55,7 @@ The view describes what an application **produces**. `ApplicationRequirements` d
 
 ## Work that can proceed alongside the critical path
 
-- **Registrar and shell.** Reuse registration, the [application ID](../../registrar/README.md) and [hosted entry](https://github.com/jakegill-harmonyai/product-catalog/blob/main/analytics/apps/web/hosted/entry.tsx). Make it possible to preview one local frontend and API in the workspace without a production release.
+- **Registrar and shell.** Reuse registration, the [application ID](../../modules/registrar/README.md) and [hosted entry](https://github.com/jakegill-harmonyai/product-catalog/blob/main/analytics/apps/web/hosted/entry.tsx). Make it possible to preview one local frontend and API in the workspace without a production release.
 - **Ontology.** Agree on the example view, supported types, key and refresh behavior. The application team can inspect the view directly while the Ontology team exercises ingestion with a matching fixture. Join the two at step 5. The existing connector still needs an approved connection and a reachable source database.
 
 Shipyard continues to deliver platform services. It has no role in the application transaction or the choice of output fields.

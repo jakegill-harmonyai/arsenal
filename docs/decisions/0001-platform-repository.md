@@ -4,13 +4,17 @@ Accepted for the initial platform source tree.
 
 ## Decision
 
-Maintain Shell, Ontology and Registrar in one repository. Each retains its build, language toolchain, image, data ownership and release history in its deployment manifests. Shipyard has its own repository. Products and customer forks can be developed and released independently.
+Maintain Shell, Ontology and Registrar in one repository. Ship the three modules as [one Shipyard application](../../deploy/application.yaml). Each retains its build, toolchain, versioned images and data ownership. Shipyard has its own repository. Products and customer forks can be developed and released independently.
 
 Platform engineers own the interfaces that let developers host applications, describe data needs, bind local resources and query published data. A single change can update an interface, its clients, documentation and a compatibility test. A shared commit does not require a simultaneous rollout.
 
+## Module layout
+
+The repository groups platform code under `modules/`. Each module groups its Python runtime, React frontend and optional public client in `apps/api/`, `apps/web/` and `apps/sdk/`. Tests, dependency locks and package-specific build inputs belong with the package. Keep module-wide commands, local Compose files and documentation at the module root. The repository root owns [image builds](../../docker-bake.hcl) and [deployment](../../deploy/README.md). One installation selects the entire platform. Shipyard upgrades individual Helm workloads in dependency order, so adjacent versions must work together. The directory structure is independent of the number of images. Shell ships one image. Ontology shares one Python image between the API and worker and builds its frontend separately.
+
 ## How changes cross modules
 
-- **Shell** consumes release manifests, mounts trusted frontends and forwards requests. The hosted web builds consume only the public `shell/sdk/` directory from Shell. Domain routes and data selection stay in the application.
+- **Shell** consumes release manifests, mounts trusted frontends and forwards requests. The hosted web builds consume only the public `modules/shell/apps/sdk/` directory from Shell. Domain routes and data selection stay in the application.
 - **Ontology** manages versioned definitions, pipelines, publications and the authoritative Contract. Products access it through application-scoped HTTP calls. The Python SDK is an optional client.
 - **Registrar** owns registrations. It evaluates and saves Contracts through Ontology's HTTP interface. It must work without importing the Ontology Python implementation or opening its database.
 - **Applications** own customer workflows and transactions. An application can contribute facts through an approved source. An independently maintained product can serve as a test consumer without becoming a build prerequisite for the platform.

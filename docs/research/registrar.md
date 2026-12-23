@@ -66,9 +66,9 @@ The [hub API](https://github.com/jakegill-harmonyai/shipyard/blob/main/api/opena
 
 **Overview** shows the stable ID, owner, purpose, origin, installation reference and a summary of the saved Contract. **Contract** is the only editor. Allow registration without a Contract. Distinguish that from an explicitly saved empty selection.
 
-1. **Select.** Search across datasets, object types and link types. Inspect the schema, sample and lineage through [Ontology and Pipelines](../../ontology/web/README.md). Keep unrelated resources in the picker. Show declared inputs only when the product supplies them.
+1. **Select.** Search across datasets, object types and link types. Inspect the schema, sample and lineage through [Ontology and Pipelines](../../modules/ontology/apps/web/README.md). Keep unrelated resources in the picker. Show declared inputs only when the product supplies them.
 2. **Validate.** For Gauge Calibration, select `Gauge`, `ProductionLot` and `InspectedWith`. If one endpoint is missing, identify it and offer to add it explicitly. Validate resource existence and relationships. Claim semantic compatibility only against an actual declared requirement.
-3. **Preview.** Follow `Gauge/G-MCH-C01-1` through `production_lots`. The [factory example](../../ontology/docs/links.md) should return 60 distinct lots. Show the resource identifier, direction and a copyable read example using the [existing client](../../ontology/sdk/README.md#follow-a-link). Label whose context produced the result.
+3. **Preview.** Follow `Gauge/G-MCH-C01-1` through `production_lots`. The [factory example](../../modules/ontology/docs/links.md) should return 60 distinct lots. Show the resource identifier, direction and a copyable read example using the [existing client](../../modules/ontology/apps/sdk/README.md#follow-a-link). Label whose context produced the result.
 4. **Review and save.** Compare additions and removals with the last saved version. Show **Provided** and **Not provided**, distinguishing deliberate exclusions from missing resources. Ontology revalidates and persists the Contract for the instance ID. A failed save preserves the prior version. Detect conflicting edits before overwriting another FDE's selection.
 
 ### 3. Recognize and repair changes
@@ -85,7 +85,7 @@ On a missing publication, retain its reference and offer **Replace** or **Remove
 
 ## Delivery sequence and acceptance
 
-**First release — manual registration and data selection.** Deliver the list, three registration paths, Overview, Contract, preview, review and repair. The [Ontology API](../../ontology/openapi.json) already exposes definitions, publications and reads. It needs Contract retrieval, validation and persistence with conflict detection. Pipeline bindings configure data production and must remain separate. Registrar owns registration metadata. Ontology owns the saved Contract.
+**First release — manual registration and data selection.** Deliver the list, three registration paths, Overview, Contract, preview, review and repair. The [Ontology API](../../modules/ontology/apps/api/openapi.json) already exposes definitions, publications and reads. It needs Contract retrieval, validation and persistence with conflict detection. Pipeline bindings configure data production and must remain separate. Registrar owns registration metadata. Ontology owns the saved Contract.
 
 Prove the workflow with two registrations against one factory. Give Analytics and [Explorer](https://github.com/jakegill-harmonyai/product-catalog/blob/main/explorer/deploy/application.yaml) *Failures by site*. Select *Production plan* for Analytics alone. Reopen both Contracts with the hub unavailable, register a fork and verify it starts empty. Withdraw one selection, confirm the other Contract is unchanged and verify no deployment revision was needed. Filter Applications by *Production plan* and confirm the result tracks the saved selections. This test establishes configuration independence.
 

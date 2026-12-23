@@ -4,10 +4,14 @@ For a customer workflow, start with the [application layout](docs/development/cu
 
 | Task | First read | Implementation or check |
 | --- | --- | --- |
-| New application or customer fork | [Application development](skills/application-development/SKILL.md) | [Registrar](registrar/README.md) |
-| Mount a frontend or debug routing | [Shell integration](skills/shell-integration/SKILL.md) | [Public TypeScript interface](shell/sdk/index.ts) |
-| Supply or consume shared data | [Ontology integration](skills/ontology-integration/SKILL.md) | [Application inputs](ontology/README.md#named-application-inputs) |
+| New application or customer fork | [Application development](skills/application-development/SKILL.md) | [Registrar](modules/registrar/README.md) |
+| Mount a frontend or debug routing | [Shell integration](skills/shell-integration/SKILL.md) | [Public TypeScript interface](modules/shell/apps/sdk/index.ts) |
+| Supply or consume shared data | [Ontology integration](skills/ontology-integration/SKILL.md) | [Application inputs](modules/ontology/README.md#named-application-inputs) |
 | Change the platform itself | [Repository decision](docs/decisions/0001-platform-repository.md) | [Verification targets](README.md#verification) |
+
+## Module layout
+
+Under `modules/shell/`, `modules/ontology/` or `modules/registrar/`, use `apps/api/` for Python, `apps/web/` for React and `apps/sdk/` for published interfaces where present. Run uv and npm from their respective package directories. Keep module commands and local Compose files at the module root. The repository root owns [the platform release](deploy/README.md), its Helm charts and `docker-bake.hcl`.
 
 ## Engineering rules
 

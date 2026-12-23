@@ -9,13 +9,13 @@ The [connector model](#connector-model) covers scheduled reads and incoming batc
 | Reference | Platform behavior | What to adopt |
 | --- | --- | --- |
 | Foundry | [Data Connection](https://www.palantir.com/docs/foundry/data-connection/core-concepts) separates a configured source from a batch sync that writes to a dataset. It supports [full and incremental SQL Server syncs into Iceberg](https://www.palantir.com/docs/foundry/iceberg/syncs) and [external transforms](https://www.palantir.com/docs/foundry/data-connection/external-transforms) for custom access from code. | Let many syncs reuse one connection. Keep external reads in ingestion so downstream runs are reproducible. |
-| C3 AI | Its [SQL Server integration](https://docs.c3.ai/docs/platform/8.12/topic/di-connector-mssql-jdbc) separates a database, table collection and row type. [SQL sources](https://docs.c3.ai/docs/platform/8.12/topic/configure-sql-sources) can use live access or ingestion. A [custom batch collection](https://docs.c3.ai/docs/platform/8.12/topic/di-custom-connector-expose) associates reusable code with a source type and extraction strategy. | Give each selected resource its own schema, extraction policy and progress. Our [Iceberg requirement](../../ontology/PLAN.md#2-ingestion-and-replay) is a deliberate platform choice. |
+| C3 AI | Its [SQL Server integration](https://docs.c3.ai/docs/platform/8.12/topic/di-connector-mssql-jdbc) separates a database, table collection and row type. [SQL sources](https://docs.c3.ai/docs/platform/8.12/topic/configure-sql-sources) can use live access or ingestion. A [custom batch collection](https://docs.c3.ai/docs/platform/8.12/topic/di-custom-connector-expose) associates reusable code with a source type and extraction strategy. | Give each selected resource its own schema, extraction policy and progress. Our [Iceberg requirement](../../modules/ontology/PLAN.md#2-ingestion-and-replay) is a deliberate platform choice. |
 | Airbyte | Its [source protocol](https://docs.airbyte.com/platform/understanding-airbyte/airbyte-protocol) separates configuration, connection checks, discovery and reads. Reads emit records and state. [Declarative connectors](https://docs.airbyte.com/platform/connector-development/config-based/low-code-cdk-overview) describe common HTTP behavior. | Standardize a small reader interface and let a shared writer manage durability. |
 | Dagster | [Python asset definitions](https://docs.dagster.io/guides/build/assets/defining-assets) associate executable computations with named outputs and upstream dependencies visible in the asset graph. | Record dependencies during authoring so the UI and scheduler use the same graph. |
 
 ## Connector model
 
-The [working configuration and API examples](../../ontology/docs/connectors.md) cover the implemented subset. The examples below illustrate the broader design, including incremental modes and custom producers.
+The [working configuration and API examples](../../modules/ontology/docs/connectors.md) cover the implemented subset. The examples below illustrate the broader design, including incremental modes and custom producers.
 
 A **connector** is reusable software for one kind of integration. A **connection** is a named instance configured in one customer installation. Toledo and Detroit can use the same SQL Server connector with separate databases and credentials. Adding a table at Toledo usually requires only a new sync on the existing connection.
 
@@ -115,7 +115,7 @@ For mutable tables with [SQL Server Change Tracking](https://learn.microsoft.com
 
 ### Open-source connector options
 
-**First implementation.** The [Python worker](../../ontology/docs/connectors.md) uses open-source dlt for SQL extraction and for CSV and Parquet uploads. Excel uses openpyxl. Full refreshes were exercised with PostgreSQL, MySQL and SQLite. The SQL Server driver loaded successfully. Live SQL Server verification and performance testing remain open.
+**First implementation.** The [Python worker](../../modules/ontology/docs/connectors.md) uses open-source dlt for SQL extraction and for CSV and Parquet uploads. Excel uses openpyxl. Full refreshes were exercised with PostgreSQL, MySQL and SQLite. The SQL Server driver loaded successfully. Live SQL Server verification and performance testing remain open.
 
 | Candidate | Existing capability | Fit for the spoke |
 | --- | --- | --- |
@@ -178,8 +178,8 @@ Accept an SDK upload or managed file drop into spoke object storage. Pass the im
 
 ## Implementation status
 
-The [reader module](../../ontology/src/ontology/connectors.py) supports PostgreSQL, SQL Server, MySQL, SQLite and structured files. Operators install connections and approved resources in the [registry](../../ontology/examples/registry.connectors.yaml). FDEs register immutable syncs through the spoke API. SQL refreshes can run on demand or at a fixed interval. An upload queues a file refresh. Each sync owns one new raw table.
+The [reader module](../../modules/ontology/apps/api/src/ontology/connectors.py) supports PostgreSQL, SQL Server, MySQL, SQLite and structured files. Operators install connections and approved resources in the [registry](../../modules/ontology/apps/api/examples/registry.connectors.yaml). FDEs register immutable syncs through the spoke API. SQL refreshes can run on demand or at a fixed interval. An upload queues a file refresh. Each sync owns one new raw table.
 
-[Managed inputs](../../ontology/src/services/ontology/ingestion/inventory.py) resolve to the last completed PostgreSQL checkpoint. [Integration tests](../../ontology/tests/api/test_ingestion.py) cover duplicate requests, recovery between the Iceberg and PostgreSQL commits, failed replacements and replay of a mapping against its original input.
+[Managed inputs](../../modules/ontology/apps/api/src/services/ontology/ingestion/inventory.py) resolve to the last completed PostgreSQL checkpoint. [Integration tests](../../modules/ontology/apps/api/tests/api/test_ingestion.py) cover duplicate requests, recovery between the Iceberg and PostgreSQL commits, failed replacements and replay of a mapping against its original input.
 
 Incremental reads, custom edge deliveries, the SDK and MCP authoring workflow and automatic downstream triggers remain future work. FDEs coordinate additional reader implementations with platform engineering.

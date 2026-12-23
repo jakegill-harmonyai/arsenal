@@ -23,9 +23,9 @@ This is a recommended source layout for **one independently released application
 
 | Location | What the application team maintains | Acme example |
 | --- | --- | --- |
-| `apps/web/` | React screens, route definitions, hosted entry and cleanup. Use the [Shell interface](../../shell/sdk/index.ts). | A lot search, inspection form, review queue and durable link to a saved inspection. |
+| `apps/web/` | React screens, route definitions, hosted entry and cleanup. Use the [Shell interface](../../modules/shell/apps/sdk/index.ts). | A lot search, inspection form, review queue and durable link to a saved inspection. |
 | `apps/api/` | Transaction validation, migrations, persistence and the adapter that reads the application's Ontology inputs. | Record the result and sign-off under an inspection ID. Reject a release without approval even if the UI is bypassed. |
-| `ontology/requirements/` | The versioned `ApplicationRequirements` JSON that describes the inputs the workflow consumes. | Require an inspectable subject. A gauge and its relationship can be optional. See [the working requirements file](../../examples/inputs/inspection-tools.json). |
+| `ontology/requirements/` | The versioned `ApplicationRequirements` JSON that describes the inputs the workflow consumes. | Require an inspectable subject. A gauge and its relationship can be optional. |
 | `ontology/definitions/` | Proposed application-owned object, link or value types, their meanings, and compatibility expectations. Reference customer-owned types by name and version. | Describe an inspection finding and its stable identity. Reuse the customer's existing lot definition. |
 | `ontology/mappings/` | Reviewed transformation logic and synthetic test cases that explain how committed facts become meaningful records. | Project one finding per failed check and join by stable lot reference. Count a failed inspection once even if two checks fail. |
 | `ontology/publications/` | Output specifications, visibility rules, grain, units and checks for consumers. Keep the database migration implementing an output view with the API. | Specify a view of submitted results, exclude drafts and private notes, and document how corrections replace earlier values. |
@@ -35,13 +35,13 @@ This is a recommended source layout for **one independently released application
 
 ## From a requirement to a working workflow
 
-1. **Register the instance.** Use [Registrar](../../registrar/README.md) to register the application. For a fork, record the parent release and create a new instance with independent selections. Keep the registration UUID in installation configuration. It selects a Contract and does not authenticate the caller.
-2. **Bind the inputs.** Import the [inspection requirements](../../examples/inputs/inspection-tools.json) in the Contract editor. In the example factory, bind `inspect.subject@2` to `ProductionLot` and map `ref` and `label`. Review and save. A binding to a different local type can satisfy the same requirement for another customer.
-3. **Read through the backend.** Configure `ONTOLOGY_URL` and `ONTOLOGY_APPLICATION_ID`. Check `GET /applications/{application_id}/ontology/inputs`, then read the subject at `GET /applications/{application_id}/ontology/inputs/inspect.subject@2/objects/LOT-8000`. The optional tool traversal may remain unbound. See [named inputs](../../ontology/README.md#named-application-inputs).
+1. **Register the instance.** Use [Registrar](../../modules/registrar/README.md) to register the application. For a fork, record the parent release and create a new instance with independent selections. Keep the registration UUID in installation configuration. It selects a Contract and does not authenticate the caller.
+2. **Bind the inputs.** Import the application's requirements file in the Contract editor. In the example factory, bind `inspect.subject@2` to `ProductionLot` and map `ref` and `label`. Review and save. A binding to a different local type can satisfy the same requirement for another customer.
+3. **Read through the backend.** Configure `ONTOLOGY_URL` and `ONTOLOGY_APPLICATION_ID`. Check `GET /applications/{application_id}/ontology/inputs`, then read the subject at `GET /applications/{application_id}/ontology/inputs/inspect.subject@2/objects/LOT-8000`. The optional tool traversal may remain unbound. See [named inputs](../../modules/ontology/README.md#named-application-inputs).
 4. **Commit the transaction.** The API checks Acme's approval rule and stores the inspection in its own database. A successful save must survive an unavailable downstream pipeline. The UI reopens by inspection ID.
 5. **Expose the agreed facts.** An approved source can read a versioned view, land a snapshot in raw Iceberg and publish a derived dataset. Map the published result to a consuming application's own Contract. Trace one inspection through a refresh and verify that a retry cannot double-count it.
 
-Steps 4 and 5 describe what the example team would implement. The platform ships a [browser-local Shell example](../../shell/web/examples/inspections/index.tsx), [input mapping walkthrough](../../examples/inputs/README.md) and [connector workflow](../../ontology/docs/connectors.md) separately. Acme is an illustration.
+Steps 4 and 5 describe what the example team would implement. The platform ships a [browser-local Shell example](../../modules/shell/apps/web/examples/inspections/index.tsx) and [connector workflow](../../modules/ontology/docs/connectors.md) separately. Acme is an illustration.
 
 ## Where configuration lives
 
