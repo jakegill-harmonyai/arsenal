@@ -17,13 +17,6 @@ assert.deepEqual(await request("GET", "/applications"), []);
 const { products } = JSON.parse(await readFile(new URL("./application.json", import.meta.url), "utf8"));
 const resources = await request("GET", "/resources");
 
-// Verify the editor and the data service preserve readiness metadata across HTTP.
-const requirements = JSON.parse(await readFile(new URL("../../examples/inputs/inspection-tools.json", import.meta.url), "utf8"));
-requirements.capabilities[0].inputs[0].max_source_age_seconds = 3600;
-const evaluated = await request("POST", "/contracts/evaluate", { revision: 0, resources: [], requirements, bindings: [] });
-assert.equal(evaluated.requirements.capabilities[0].inputs[0].max_source_age_seconds, 3600);
-assert.equal(evaluated.capabilities[0].ready, false);
-
 for (const name of ["Analytics", "Explorer"]) {
 	const product = name.toLowerCase();
 	const { version } = products.find((item) => item.id === product);

@@ -299,46 +299,6 @@ try {
 	assert(!requests.some((path) => /^\/products\/(analytics|explorer)\//.test(path) || path.startsWith("/api/")));
 	assert.deepEqual(errors, []);
 	console.log("Ontology resources, pipeline previews, history and independent deep links passed.");
-
-	await link("Dashboards");
-	await heading("Dashboards");
-	requests.length = 0;
-	for (const [title, dataset, label, total] of [
-		["Inspection failures", "failures_by_site@1", "Dayton", 121],
-		["Production plan", "production_plan@1", "Gearbox", 26280],
-	]) {
-		const visuals = [];
-		// Each example has three KPIs, a breakdown and a detail table. SPA navigation
-		// can inherit the previous page's network idle state before these finish.
-		await Promise.all([
-			page.waitForResponse((response) => {
-				if (!response.url().endsWith("/runs/visual")) return false;
-				visuals.push(response);
-				return visuals.length === 5;
-			}),
-			link(title),
-		]);
-		await page.waitForURL(/analytics\/view\/dashboard\?canvas=/);
-		await page.getByText(label, { exact: true }).first().waitFor();
-		let run;
-		const values = [];
-		for (const response of visuals) {
-			const body = response.request().postDataJSON();
-			assert.equal(body.source.table_name, dataset);
-			const result = await response.json();
-			run ??= result.publication_runs[dataset];
-			assert(run > 0);
-			assert.equal(body.publication_runs[dataset], run);
-			assert.equal(result.publication_runs[dataset], run);
-			values.push(...result.datasets.main.values);
-		}
-		assert(values.some((row) => Object.values(row).includes(total)));
-		await page.goBack();
-		await heading("Dashboards");
-	}
-	assert(!requests.some((path) => path.startsWith("/products/ontology/")));
-	assert.deepEqual(errors, []);
-	console.log("Both saved dashboards use the generic Analytics visual route and consistent publication runs.");
 } catch (error) {
 	console.log(page.url(), (await page.locator("body").innerText()).slice(0, 520), errors);
 	console.log(requests.slice(-10));

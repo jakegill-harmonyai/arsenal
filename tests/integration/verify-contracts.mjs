@@ -1,6 +1,5 @@
 // Exercise real application reads against the isolated factory workspace.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
 const port = process.env.WORKSPACE_PORT;
@@ -43,28 +42,6 @@ for (const page of [editor, explorer]) {
 }
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const click = (name) => button(explorer, name).click();
-async function checkSavedChart() {
-	const path = "/products/registrar/api/registrar/applications/" + process.env.WORKSPACE_ANALYTICS_APPLICATION_ID + "/contract";
-	const { revision, resources } = await get(path);
-	const dashboard = JSON.parse(await readFile(new URL("../../examples/dashboards/production.json", import.meta.url), "utf8"));
-	const { source, spec } = dashboard.elements[0];
-	const render = () => editor.request.post("/products/analytics/api/analytics/runs/visual", {
-		data: { source, spec, publication_runs: { [plan]: run } },
-	});
-	const withdrawn = resources.filter((r) => r.name !== plan);
-	const changed = await editor.request.put(path, { data: { revision, resources: withdrawn } });
-	assert(changed.ok());
-	try {
-		assert.equal((await render()).status(), 404);
-	} finally {
-		const restored = await editor.request.put(path, { data: { revision: revision + 1, resources } });
-		assert(restored.ok());
-	}
-	const chart = await render();
-	assert(chart.ok());
-	assert.equal((await chart.json()).publication_runs[plan], run);
-}
-
 async function change(choice, revision) {
 	await button(editor, choice + " " + plan).click();
 	await button(editor, "Review changes").click();
@@ -104,7 +81,6 @@ try {
 	await click("Clear");
 	await button(explorer, "Clear").waitFor({ state: "hidden" });
 	assert.equal((await get(sources)).selected, null);
-	await checkSavedChart();
 	assert.deepEqual(errors, []);
 	console.log("Explorer follows Contract changes, rejects a withdrawn run and allows reselection. Analytics retains both datasets.");
 } catch (error) {

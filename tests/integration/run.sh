@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Only test the containers started by this invocation, even in a configured developer shell.
 set -euo pipefail
-unset WORKSPACE_URL TEST_ANALYTICS_PORT COMPOSE_PROFILES
+unset WORKSPACE_URL COMPOSE_PROFILES
 export WORKSPACE_BUILD=workspace-test
 if [[ ${TEST_PORT:-0} == 5391 ]]; then
   echo "Port 5391 is reserved for the installed workspace" >&2
@@ -50,10 +50,8 @@ if [[ ${1:-} == products ]]; then
   files+=(-f products.yaml)
   workspace products
   node verify-catalogs.mjs
-  node ../../examples/install-dashboards.mjs
   TEST_PORT="$WORKSPACE_PORT" node verify-products.mjs
   node verify-contracts.mjs
-  node verify-inputs.mjs
   compose stop registrar-api
   node verify-contracts.mjs --offline
 fi

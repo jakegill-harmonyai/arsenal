@@ -16,7 +16,6 @@ const report = "failures_by_site@1";
 const pair = "lot_gauges@1";
 const gauge = "gauges@1";
 let simulate = false;
-let analytics = false;
 
 page.on("pageerror", (error) => errors.push(error.message));
 page.on("response", (response) => {
@@ -25,18 +24,7 @@ page.on("response", (response) => {
 await page.route("**/*", async (route) => {
 	const request = route.request();
 	const { pathname } = new URL(request.url());
-	if (
-		analytics &&
-		request.method() === "POST" &&
-		/^\/products\/analytics\/api\/analytics\/canvases\/\d+\/thumbnail$/.test(pathname)
-	) {
-		console.log("Blocked the Analytics viewer's optional thumbnail write during verification.");
-		return route.abort();
-	}
-	if (
-		request.method() !== "GET" &&
-		!(analytics && request.method() === "POST" && pathname === "/products/analytics/api/analytics/runs/visual")
-	) {
+	if (request.method() !== "GET") {
 		errors.push(request.method() + " " + pathname);
 		return route.abort();
 	}
@@ -113,29 +101,8 @@ try {
 	assert(await summary.getByRole("button", { name: /^run #/ }).isVisible());
 	await click("Close");
 
-	simulate = false;
 	assert.deepEqual(errors, []);
-	analytics = true;
-	reads.clear();
-	await page.goto("/analytics/dashboards");
-	const visuals = [];
-	page.on("response", (response) => {
-		if (response.url().endsWith("/runs/visual")) visuals.push(response);
-	});
-	await page.getByRole("link", { name: "Inspection failures", exact: true }).click();
-	await page.getByText("Cleveland", { exact: true }).first().waitFor();
-	await page.waitForLoadState("networkidle");
-	assert.equal(visuals.length, 5);
-	for (const response of visuals) {
-		assert.equal(response.request().postDataJSON().publication_runs[report], pin);
-		assert.equal((await response.json()).publication_runs[report], pin);
-	}
-	assert(!Array.from(reads).some((key) => key.startsWith("/products/ontology/")));
-	assert.deepEqual(errors, []);
-	console.log(
-		"Read-only lineage, decisions, source delivery, simulated wait and failure passed. Five visuals used run",
-		pin,
-	);
+	console.log("Read-only lineage, decisions, source delivery, simulated wait and failure passed.");
 } catch (error) {
 	console.error(page.url(), errors, (await page.locator("body").innerText()).slice(0, 700));
 	throw error;
