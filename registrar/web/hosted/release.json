@@ -1,0 +1,8 @@
+{
+  "id": "registrar",
+  "version": "0.1.3",
+  "entry": "hosted/entry.tsx",
+  "routes": [
+    { "id": "applications", "title": "Registrar", "layout": "standard", "path": "" }
+  ]
+}
