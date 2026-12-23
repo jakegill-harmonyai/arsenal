@@ -30,7 +30,7 @@ function History({ sync, published, publication }: Details) {
   const runs = history.data.pages.flat();
   return (
     <section className="space-y-3 border-t pt-5">
-      <h3 className="font-medium">{sync.format ? "Upload history" : "Sync history"}</h3>
+      <h3 className="font-medium">{sync.mode === "incremental" ? "Delivery history" : sync.format ? "Upload history" : "Sync history"}</h3>
       {!runs.length && (
         <p className="text-muted-foreground">{sync.format ? "No files uploaded yet." : "No syncs yet."}</p>
       )}
@@ -39,7 +39,7 @@ function History({ sync, published, publication }: Details) {
           <li key={run.id} className="space-y-1.5 py-3 first:pt-0">
             <div className="flex items-start justify-between gap-2">
               <span className="min-w-0 break-all font-medium">
-                {run.file_name ?? (run.file_sha256 ? "Upload #" : "Sync #") + run.id}
+                {run.file_name ?? (run.batch ? "Batch #" : run.file_sha256 ? "Upload #" : "Sync #") + run.id}
               </span>
               <Badge variant={run.status === "failed" ? "destructive" : "secondary"}>{title(run.status)}</Badge>
             </div>
@@ -49,6 +49,12 @@ function History({ sync, published, publication }: Details) {
                 " · " + run.row_count.toLocaleString() + (run.row_count === 1 ? " row" : " rows")}
               {run.file_size != null && " · " + run.file_size.toLocaleString() + " bytes"}
             </p>
+            {run.batch && (
+              <p className="text-xs text-muted-foreground">
+                Position {run.batch.after} → {run.batch.through}
+                {run.batch.applied != null && ` · ${run.batch.applied} of ${run.batch.events} changes applied`}
+              </p>
+            )}
             {run.error && <p className="text-destructive">{run.error}</p>}
             {run.output && (
               <div className="flex flex-wrap gap-1">
@@ -72,6 +78,8 @@ function History({ sync, published, publication }: Details) {
             {(run.file_sha256 || run.output) && (
               <details className="text-xs text-muted-foreground">
                 <summary className="cursor-pointer">Run details</summary>
+                {run.batch && <p className="mt-2 break-all">Extraction {run.batch.extraction_id}</p>}
+                {run.batch && <p className="break-all">Batch {run.request_id}</p>}
                 {run.output && <p className="mt-2">Snapshot {run.output.snapshot_id}</p>}
                 {run.file_sha256 && <p className="mt-2 break-all">SHA-256 {run.file_sha256}</p>}
               </details>
@@ -89,6 +97,7 @@ function History({ sync, published, publication }: Details) {
 }
 
 export function SourceDetails({ sync, published, publication, policy, close }: Details & { close: () => void }) {
+  const batch = sync.latest_run?.batch;
   const refresh = sync.format
     ? "On upload"
     : sync.interval_seconds
@@ -103,7 +112,12 @@ export function SourceDetails({ sync, published, publication, policy, close }: D
     ["Resource", sync.resource],
     ...(sync.sheet ? [["Worksheet", sync.sheet]] : []),
     ["Raw table", sync.destination],
-    ["Raw sync", refresh],
+    ["Delivery", sync.mode === "incremental" ? "Incremental" : "Full replacement"],
+    ...(batch
+      ? [["Committed position", sync.latest_run?.status === "succeeded" ? batch.through : batch.after]]
+      : sync.extraction_group
+        ? [["Extraction group", sync.extraction_group]]
+        : [["Raw sync", refresh]]),
     ...(sync.last_success_at
       ? [["Last success", age(sync.last_success_at) + " ago · " + new Date(sync.last_success_at).toLocaleString()]]
       : []),

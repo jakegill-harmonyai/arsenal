@@ -261,6 +261,41 @@
               ],
               "title": "Filename"
             }
+          },
+          {
+            "name": "source_version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Version"
+            }
+          },
+          {
+            "name": "complete_through",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Complete Through"
+            }
           }
         ],
         "responses": {
@@ -292,6 +327,128 @@
               "schema": {
                 "type": "string",
                 "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ontology/syncs/{name}/batches": {
+      "post": {
+        "tags": [
+          "ontology"
+        ],
+        "summary": "Submit Batch",
+        "description": "Deliver one ordered range against a complete, previously landed baseline.",
+        "operationId": "submit_batch",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "ontology"
+        ],
+        "summary": "Get Batches",
+        "description": "Read the committed cursor independently of queued and failed deliveries.",
+        "operationId": "get_batches",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchHistory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -404,6 +561,299 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SyncRunRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ontology/extraction-groups": {
+      "get": {
+        "tags": [
+          "ontology"
+        ],
+        "summary": "Get Extraction Groups",
+        "operationId": "get_extraction_groups",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GroupRead"
+                  },
+                  "type": "array",
+                  "title": "Response Get Extraction Groups"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ontology"
+        ],
+        "summary": "Create Extraction Group",
+        "operationId": "create_extraction_group",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ontology/extraction-groups/{name}/files/{sync}": {
+      "put": {
+        "tags": [
+          "ontology"
+        ],
+        "summary": "Stage Extraction File",
+        "description": "Store one original file without advancing any member checkpoint.",
+        "operationId": "stage_extraction_file",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "sync",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sync"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StagedFile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ontology/extraction-groups/{name}/extractions": {
+      "post": {
+        "tags": [
+          "ontology"
+        ],
+        "summary": "Submit Extraction",
+        "operationId": "submit_extraction",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractionWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "ontology"
+        ],
+        "summary": "Get Extractions",
+        "operationId": "get_extractions",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExtractionRead"
+                  },
+                  "title": "Response Get Extractions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ontology/extractions/{extraction_id}": {
+      "get": {
+        "tags": [
+          "ontology"
+        ],
+        "summary": "Get Extraction",
+        "operationId": "get_extraction",
+        "parameters": [
+          {
+            "name": "extraction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Extraction Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractionRead"
                 }
               }
             }
@@ -1101,6 +1551,241 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ManagedResource"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ontology/management/sources": {
+      "get": {
+        "tags": [
+          "ontology",
+          "ontology-management"
+        ],
+        "summary": "List Source Definitions",
+        "operationId": "list_source_definitions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourceVersionRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Source Definitions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ontology/management/sources/{table}": {
+      "get": {
+        "tags": [
+          "ontology",
+          "ontology-management"
+        ],
+        "summary": "Get Source Definition",
+        "operationId": "get_source_definition",
+        "parameters": [
+          {
+            "name": "table",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+              "title": "Table"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceVersionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ontology",
+          "ontology-management"
+        ],
+        "summary": "Save Source Definition",
+        "operationId": "save_source_definition",
+        "parameters": [
+          {
+            "name": "table",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+              "title": "Table"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceVersionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ontology/management/sources/{table}/coverage": {
+      "get": {
+        "tags": [
+          "ontology",
+          "ontology-management"
+        ],
+        "summary": "Get Source Coverage",
+        "operationId": "get_source_coverage",
+        "parameters": [
+          {
+            "name": "table",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+              "title": "Table"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ontology",
+          "ontology-management"
+        ],
+        "summary": "Declare Source Coverage",
+        "description": "Declare a business cutoff for the exact raw snapshot before submitting a pipeline run.",
+        "operationId": "declare_source_coverage",
+        "parameters": [
+          {
+            "name": "table",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+              "title": "Table"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverageWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageRead"
                 }
               }
             }
@@ -4368,6 +5053,20 @@
             "title": "Required",
             "default": true
           },
+          "max_coverage_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Coverage Age Seconds",
+            "description": "Maximum age of the completeness cutoff declared for each contributing source snapshot."
+          },
           "max_source_age_seconds": {
             "anyOf": [
               {
@@ -4533,6 +5232,246 @@
           "capabilities"
         ],
         "title": "ApplicationRequirements"
+      },
+      "BatchHistory": {
+        "properties": {
+          "cursor": {
+            "type": "integer",
+            "title": "Cursor"
+          },
+          "checkpoint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/BatchRead"
+            },
+            "type": "array",
+            "title": "Batches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cursor",
+          "checkpoint",
+          "batches"
+        ],
+        "title": "BatchHistory"
+      },
+      "BatchPin": {
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "extraction_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Extraction Id"
+          },
+          "through": {
+            "type": "integer",
+            "title": "Through"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batch_id",
+          "extraction_id",
+          "through"
+        ],
+        "title": "BatchPin"
+      },
+      "BatchRead": {
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "extraction_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Extraction Id"
+          },
+          "source_version": {
+            "type": "integer",
+            "title": "Source Version"
+          },
+          "base_snapshot_id": {
+            "type": "string",
+            "title": "Base Snapshot Id"
+          },
+          "after": {
+            "type": "integer",
+            "title": "After"
+          },
+          "through": {
+            "type": "integer",
+            "title": "Through"
+          },
+          "event_count": {
+            "type": "integer",
+            "title": "Event Count"
+          },
+          "applied_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied Count"
+          },
+          "journal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run": {
+            "$ref": "#/components/schemas/SyncRunRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batch_id",
+          "extraction_id",
+          "source_version",
+          "base_snapshot_id",
+          "after",
+          "through",
+          "event_count",
+          "applied_count",
+          "journal",
+          "run"
+        ],
+        "title": "BatchRead"
+      },
+      "BatchSummary": {
+        "properties": {
+          "extraction_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Extraction Id"
+          },
+          "after": {
+            "type": "string",
+            "title": "After"
+          },
+          "through": {
+            "type": "string",
+            "title": "Through"
+          },
+          "events": {
+            "type": "integer",
+            "title": "Events"
+          },
+          "applied": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied"
+          }
+        },
+        "type": "object",
+        "required": [
+          "extraction_id",
+          "after",
+          "through",
+          "events",
+          "applied"
+        ],
+        "title": "BatchSummary"
+      },
+      "BatchWrite": {
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Batch Id"
+          },
+          "extraction_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Extraction Id"
+          },
+          "source_version": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Source Version"
+          },
+          "base_snapshot_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "title": "Base Snapshot Id"
+          },
+          "after": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "After"
+          },
+          "through": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Through"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Events"
+          },
+          "complete_through": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complete Through"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "batch_id",
+          "extraction_id",
+          "source_version",
+          "base_snapshot_id",
+          "after",
+          "through",
+          "events"
+        ],
+        "title": "BatchWrite"
       },
       "BindingPreviewRead": {
         "properties": {
@@ -5410,6 +6349,87 @@
         ],
         "title": "ConvertUnit"
       },
+      "CoverageRead": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Version"
+          },
+          "table_uuid": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Table Uuid"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "title": "Snapshot Id"
+          },
+          "complete_through": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Complete Through"
+          },
+          "table": {
+            "type": "string",
+            "title": "Table"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "table_uuid",
+          "snapshot_id",
+          "complete_through",
+          "table",
+          "recorded_at"
+        ],
+        "title": "CoverageRead"
+      },
+      "CoverageWrite": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Version"
+          },
+          "table_uuid": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Table Uuid"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "title": "Snapshot Id"
+          },
+          "complete_through": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Complete Through"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "table_uuid",
+          "snapshot_id",
+          "complete_through"
+        ],
+        "title": "CoverageWrite"
+      },
       "DatasetRead": {
         "properties": {
           "pipeline": {
@@ -5982,6 +7002,64 @@
         ],
         "title": "Enumeration"
       },
+      "Event": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Position"
+          },
+          "revision": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Revision"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "put",
+              "delete"
+            ],
+            "title": "Op"
+          },
+          "row": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "minProperties": 1,
+            "title": "Row"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "position",
+          "revision",
+          "op",
+          "row"
+        ],
+        "title": "Event"
+      },
       "Evidence": {
         "properties": {
           "previous_runs": {
@@ -6013,6 +7091,90 @@
         "additionalProperties": false,
         "type": "object",
         "title": "Evidence"
+      },
+      "ExtractionRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OntologyRunStatus"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/SyncRunRead"
+            },
+            "type": "array",
+            "title": "Members"
+          },
+          "coverage": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MemberCoverage"
+            },
+            "type": "object",
+            "title": "Coverage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "group",
+          "request_id",
+          "status",
+          "members",
+          "coverage"
+        ],
+        "title": "ExtractionRead"
+      },
+      "ExtractionWrite": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "files": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]*$": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 63
+            },
+            "type": "object",
+            "title": "Files"
+          },
+          "coverage": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]*$": {
+                "$ref": "#/components/schemas/MemberCoverage"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 63
+            },
+            "type": "object",
+            "title": "Coverage"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id"
+        ],
+        "title": "ExtractionWrite"
       },
       "FileWrite": {
         "properties": {
@@ -6168,6 +7330,104 @@
         ],
         "title": "Group"
       },
+      "GroupRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Name"
+          },
+          "syncs": {
+            "items": {
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "type": "array",
+            "minItems": 2,
+            "title": "Syncs"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 31536000.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "next_due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Due"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "syncs",
+          "ready",
+          "next_due"
+        ],
+        "title": "GroupRead"
+      },
+      "GroupWrite": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Name"
+          },
+          "syncs": {
+            "items": {
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "type": "array",
+            "minItems": 2,
+            "title": "Syncs"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 31536000.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "syncs"
+        ],
+        "title": "GroupWrite"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -6213,6 +7473,24 @@
           "missing"
         ],
         "title": "IdentityCheck"
+      },
+      "IncrementalRead": {
+        "properties": {
+          "base_run_id": {
+            "type": "integer",
+            "title": "Base Run Id"
+          },
+          "affected_keys": {
+            "type": "integer",
+            "title": "Affected Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_run_id",
+          "affected_keys"
+        ],
+        "title": "IncrementalRead"
       },
       "Input": {
         "properties": {
@@ -6523,6 +7801,31 @@
             ],
             "title": "Max Source Age Seconds"
           },
+          "max_coverage_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Coverage Age Seconds"
+          },
+          "expired_coverage": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Expired Coverage"
+          },
+          "unknown_coverage": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unknown Coverage"
+          },
           "expired_sources": {
             "items": {
               "type": "string"
@@ -6556,6 +7859,9 @@
           "resource",
           "pipelines",
           "max_source_age_seconds",
+          "max_coverage_age_seconds",
+          "expired_coverage",
+          "unknown_coverage",
           "expired_sources",
           "unknown_sources",
           "usable"
@@ -7201,6 +8507,28 @@
           "unit"
         ],
         "title": "Measure"
+      },
+      "MemberCoverage": {
+        "properties": {
+          "source_version": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Source Version"
+          },
+          "complete_through": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Complete Through"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_version",
+          "complete_through"
+        ],
+        "title": "MemberCoverage"
       },
       "ModelRead": {
         "properties": {
@@ -7961,6 +9289,31 @@
           "pattern"
         ],
         "title": "Pattern"
+      },
+      "PinnedSource": {
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/SourceVersionRead"
+          },
+          "complete_through": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complete Through"
+          }
+        },
+        "type": "object",
+        "required": [
+          "definition",
+          "complete_through"
+        ],
+        "title": "PinnedSource"
       },
       "PipelineCheck": {
         "properties": {
@@ -10376,12 +11729,43 @@
             ],
             "title": "Finished At"
           },
+          "incremental": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncrementalRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "batches": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BatchPin"
+            },
+            "type": "object",
+            "title": "Batches"
+          },
           "inputs": {
             "additionalProperties": {
               "$ref": "#/components/schemas/SnapshotRead"
             },
             "type": "object",
             "title": "Inputs"
+          },
+          "extractions": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Extractions"
+          },
+          "source_semantics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PinnedSource"
+            },
+            "type": "object",
+            "title": "Source Semantics"
           },
           "output": {
             "anyOf": [
@@ -10800,6 +12184,53 @@
               "unlimited"
             ],
             "title": "Freshness"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceVersionRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "table_replaced": {
+            "type": "boolean",
+            "title": "Table Replaced"
+          },
+          "complete_through": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complete Through"
+          },
+          "coverage_age_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Age Seconds"
+          },
+          "coverage_freshness": {
+            "type": "string",
+            "enum": [
+              "current",
+              "expired",
+              "unknown",
+              "unlimited"
+            ],
+            "title": "Coverage Freshness"
           }
         },
         "type": "object",
@@ -10815,7 +12246,12 @@
           "checkpoint",
           "blocker",
           "advanced",
-          "freshness"
+          "freshness",
+          "definition",
+          "table_replaced",
+          "complete_through",
+          "coverage_age_seconds",
+          "coverage_freshness"
         ],
         "title": "SourceDelivery",
         "description": "Compare the delivery used by a publication to the latest committed checkpoint."
@@ -10878,6 +12314,341 @@
         ],
         "title": "SourceRead"
       },
+      "SourceVersionRead": {
+        "properties": {
+          "owner": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Owner"
+          },
+          "natural_key": {
+            "items": {
+              "type": "string",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Natural Key"
+          },
+          "update_mode": {
+            "type": "string",
+            "enum": [
+              "snapshot",
+              "append",
+              "changes"
+            ],
+            "title": "Update Mode"
+          },
+          "correction_policy": {
+            "type": "string",
+            "enum": [
+              "replace",
+              "supersede",
+              "none"
+            ],
+            "title": "Correction Policy"
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Timezone",
+            "default": "UTC"
+          },
+          "event_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Time"
+          },
+          "modified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modified At"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          },
+          "max_delivery_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Delivery Age Seconds"
+          },
+          "max_coverage_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Coverage Age Seconds"
+          },
+          "table": {
+            "type": "string",
+            "title": "Table"
+          },
+          "table_uuid": {
+            "type": "string",
+            "title": "Table Uuid"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "owner",
+          "natural_key",
+          "update_mode",
+          "correction_policy",
+          "table",
+          "table_uuid",
+          "version",
+          "created_at"
+        ],
+        "title": "SourceVersionRead"
+      },
+      "SourceWrite": {
+        "properties": {
+          "owner": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Owner"
+          },
+          "natural_key": {
+            "items": {
+              "type": "string",
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Natural Key"
+          },
+          "update_mode": {
+            "type": "string",
+            "enum": [
+              "snapshot",
+              "append",
+              "changes"
+            ],
+            "title": "Update Mode"
+          },
+          "correction_policy": {
+            "type": "string",
+            "enum": [
+              "replace",
+              "supersede",
+              "none"
+            ],
+            "title": "Correction Policy"
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Timezone",
+            "default": "UTC"
+          },
+          "event_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Time"
+          },
+          "modified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modified At"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          },
+          "max_delivery_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Delivery Age Seconds"
+          },
+          "max_coverage_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Coverage Age Seconds"
+          },
+          "expected_version": {
+            "type": "integer",
+            "exclusiveMaximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Expected Version"
+          },
+          "table_uuid": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Table Uuid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "owner",
+          "natural_key",
+          "update_mode",
+          "correction_policy",
+          "expected_version",
+          "table_uuid"
+        ],
+        "title": "SourceWrite"
+      },
+      "StagedFile": {
+        "properties": {
+          "sync": {
+            "type": "string",
+            "title": "Sync"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sync",
+          "sha256",
+          "size"
+        ],
+        "title": "StagedFile"
+      },
       "SyncRead": {
         "properties": {
           "name": {
@@ -10918,9 +12689,23 @@
           },
           "mode": {
             "type": "string",
-            "const": "replace",
+            "enum": [
+              "replace",
+              "incremental"
+            ],
             "title": "Mode",
             "default": "replace"
+          },
+          "extraction_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Group"
           },
           "connector": {
             "type": "string",
@@ -11021,6 +12806,16 @@
       },
       "SyncRunRead": {
         "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatchSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "integer",
             "title": "Id"
@@ -11161,6 +12956,31 @@
             "type": "string",
             "format": "uuid",
             "title": "Request Id"
+          },
+          "source_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Version"
+          },
+          "complete_through": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complete Through"
           }
         },
         "additionalProperties": false,

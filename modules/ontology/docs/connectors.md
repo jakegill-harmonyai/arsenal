@@ -69,11 +69,19 @@ curl -fsS "$api/syncs/plant_orders/runs" -H 'Content-Type: application/json' \
 
 For periodic SQL reads, include `"interval_seconds": 900` when registering the sync. The first run is due immediately. The minimum interval is 60 seconds. The worker coalesces missed intervals and skips overlap. Files refresh only on upload.
 
+## Coordinated exports
+
+When a pipeline needs orders and lots from the same point in time, register both syncs without independent schedules. Follow the [extraction group workflow](consistent-ingestion.md#management-api) to schedule a shared SQL read or submit a coordinated set of files. The first complete group makes its inputs eligible for new runs. Existing publications and replays retain their original snapshots.
+
+## Incremental delivery
+
+For an unscheduled, independent source, land a complete baseline first. A producer with an ordered change feed can then [submit change batches](consistent-ingestion.md#producer-api) through the API. The worker keeps a journal in Iceberg. In **Pipelines → Connections**, select the resource to inspect its delivery mode, last committed position and individual batch outcomes.
+
 ## Runtime and recovery
 
 - **Extraction.** The open-source dlt SQL reader yields Arrow batches. dlt reads UTF-8 CSV with DuckDB type inference and reads Parquet with PyArrow. For identifiers requiring exact types, use typed Parquet or an explicitly cast SQL view. Excel uses openpyxl on one named worksheet or the first worksheet. Excel formulas use saved values. The first row must have distinct text headers.
 - **Delivery.** Send one file of up to 32 MiB as the raw request body. The resource sets its format. The API retains originals by checksum under `$ONTOLOGY_HOME/uploads`. Both processes need the same persistent directory, including when Iceberg uses a remote catalog. Workbooks are limited to 128 MiB expanded and one million cells per selected worksheet.
 - **Registration.** Sync names and destinations are unique within an installation. Choose a new `raw.<name>` destination outside the registry’s static `tables` list. PostgreSQL stores the immutable sync and the selected connection configuration with its environment variable name. A changed resource definition requires a new sync and destination. Secret values can rotate without changing the definition.
 - **Retry.** Reuse the same request ID and bytes if the response is lost. Conflicting reuse and concurrent refreshes return 409. `GET /ontology/syncs` reports the committed checkpoint separately from the latest attempt, along with installation status and the configured file format and worksheet. This inventory reads only the ledger and installation. It never opens SQL connections to the source systems. `GET /ontology/sync-runs` accepts `sync`, `before` and `limit` filters. Failed runs expose a diagnostic and leave the previous checkpoint available.
-- **Publication.** Each run replaces the complete raw dataset, including source deletions. Keep the same column names, order and compatible types across deliveries. A worker recovering after an Iceberg commit checks the extraction ID before reading again. Mappings pin the table UUID and snapshot ID recorded in PostgreSQL. Retain snapshots for replay.
-- **Scope.** These connectors implement read-only batch acquisition. Incremental change tracking, source writes, automatic downstream refreshes, retention cleanup, remote edge collectors and a connector editor remain deferred. FDEs can coordinate with platform engineering for additional readers.
+- **Publication.** A full extraction replaces the complete raw dataset, including source deletions. Keep the same column names, order and compatible types across deliveries. An independent sync can recover its own verified Iceberg commit. An interrupted group rereads every member before advancing any checkpoints. Mappings pin the table UUID and snapshot ID recorded in PostgreSQL. Retain snapshots for replay.
+- **Scope.** These connectors implement read-only batch acquisition. Automatic database change capture, source writes, retention cleanup, remote edge collectors and a connector editor remain deferred. FDEs can coordinate with platform engineering for additional readers.

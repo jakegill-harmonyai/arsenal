@@ -12,9 +12,11 @@ from src.models.ontology.model import OntologyBinding, OntologyRun, OntologySync
 from src.models.ontology.registry import OntologyRunKind as Kind
 from src.models.ontology.registry import OntologyRunStatus as Status
 from src.schemas.ontology.catalog import SnapshotRead
-from src.schemas.ontology.readiness import PipelineReadiness, PublishedRun, RefreshAttempt, SourceDelivery, State
+from src.schemas.ontology.readiness import Freshness, PipelineReadiness, PublishedRun, RefreshAttempt, SourceDelivery, State
 from src.schemas.ontology.refresh import RefreshPolicyStatus
+from src.schemas.ontology.sources import PinnedSource
 from src.services.ontology.refresh.planner import SourceState
+from src.services.ontology.run.sources import pinned_sources
 
 
 def worst(states: list[State]) -> State:
@@ -69,14 +71,28 @@ def delivery_times(
     return times
 
 
-def _delivery(pin: Snapshot, source: SourceState | None, delivered: datetime | None, limit: int | None, now: datetime) -> SourceDelivery:
-    age = max(0, (now - delivered).total_seconds()) if delivered else None
-    if age is None:
-        freshness = "unknown"
-    elif limit is None:
-        freshness = "unlimited"
-    else:
-        freshness = "expired" if age > limit else "current"
+def strictest_limit(first: int | None, second: int | None) -> int | None:
+    return min(first, second) if first and second else first or second
+
+
+def _freshness(now: datetime, timestamp: datetime | None, limit: int | None) -> tuple[float | None, Freshness]:
+    if timestamp is None:
+        return None, "unknown"
+    age = max(0, (now - timestamp).total_seconds())
+    if limit is None:
+        return age, "unlimited"
+    return age, "expired" if age > limit else "current"
+
+
+def _delivery(
+    pin: Snapshot, source: SourceState | None, delivered: datetime | None, limit: int | None, now: datetime, evidence: PinnedSource | None
+) -> SourceDelivery:
+    definition = evidence.definition if evidence else None
+    if definition:
+        limit = strictest_limit(limit, definition.max_delivery_age_seconds)
+    age, freshness = _freshness(now, delivered, limit)
+    cutoff = evidence.complete_through if evidence else None
+    coverage_age, coverage = _freshness(now, cutoff, definition.max_coverage_age_seconds if definition else None)
     checkpoint = source.checkpoint if source else None
     blocker = None
     if not source:
@@ -99,6 +115,11 @@ def _delivery(pin: Snapshot, source: SourceState | None, delivered: datetime | N
         advanced=checkpoint is not None and pin != checkpoint,
         blocker=blocker,
         freshness=freshness,
+        definition=definition,
+        table_replaced=definition is not None and definition.table_uuid != pin.uuid,
+        complete_through=cutoff,
+        coverage_age_seconds=coverage_age,
+        coverage_freshness=coverage,
     )
 
 
@@ -108,9 +129,12 @@ def _state(
     policy: RefreshPolicyStatus | None,
     deliveries: dict[str, SourceDelivery],
 ) -> State:
-    if any(d.max_age_seconds and d.freshness == "unknown" for d in deliveries.values()):
-        return "unavailable"
-    if any(d.freshness == "expired" for d in deliveries.values()):
+    for delivery in deliveries.values():
+        if delivery.table_replaced or (delivery.max_age_seconds and delivery.freshness == "unknown"):
+            return "unavailable"
+        if delivery.definition and delivery.definition.max_coverage_age_seconds and delivery.coverage_freshness == "unknown":
+            return "unavailable"
+    if any("expired" in (d.freshness, d.coverage_freshness) for d in deliveries.values()):
         return "stale"
     if any(d.blocker or d.advanced for d in deliveries.values()):
         return "degraded"
@@ -122,15 +146,17 @@ def _state(
 
 
 def assess_pipelines(
+    session: Session,
     installation: Installation,
     now: datetime,
     runs: dict[str, OntologyRun],
     attempts: dict[str, RefreshAttempt],
     sources: dict[str, SourceState],
-    times: dict[tuple[str, str, int], datetime],
     policies: dict[str, RefreshPolicyStatus],
 ) -> dict[str, PipelineReadiness]:
     """Propagate failures along publication dependencies, independent of refresh scheduling."""
+    times = delivery_times(session, installation.name, runs, sources)
+    evidence = pinned_sources(session, [run.id for run in runs.values()])
     names = (installation.pipeline_definitions.keys() - installation.retired) | runs.keys() | policies.keys() | attempts.keys()
     endpoints = {name: installation.link_endpoints(name) for name in sorted(names)}
     graph = {name: sorted(set(fields.values())) for name, fields in endpoints.items()}
@@ -162,7 +188,7 @@ def assess_pipelines(
                     continue
                 pin = Snapshot.model_validate(data)
                 delivered = times.get((table, pin.uuid, pin.snapshot_id))
-                deliveries[table] = _delivery(pin, sources.get(table), delivered, limits.get(table), now)
+                deliveries[table] = _delivery(pin, sources.get(table), delivered, limits.get(table), now, evidence.get(run.id, {}).get(table))
             states = [_state(run, attempt, policy, deliveries), *(reports[parent].state for parent in graph[name])]
             if definition_changed:
                 states.append("unavailable")

@@ -59,6 +59,12 @@ export type ApplicationInput = {
      */
     required?: boolean;
     /**
+     * Max Coverage Age Seconds
+     *
+     * Maximum age of the completeness cutoff declared for each contributing source snapshot.
+     */
+    max_coverage_age_seconds?: number | null;
+    /**
      * Max Source Age Seconds
      *
      * Maximum delivery age of each source used by this input for the management readiness report.

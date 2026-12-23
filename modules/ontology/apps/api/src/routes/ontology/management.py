@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 
 from src.lib.db.pagination import Page
-from src.routes.ontology import pipeline, registration
+from src.routes.ontology import pipeline, registration, sources
 from src.schemas.ontology.management import (
     Activation,
     CandidateWrite,
@@ -28,6 +28,7 @@ from src.services.ontology.readiness.service import ReadinessServiceDep
 router = APIRouter(prefix="/management", tags=["ontology-management"])
 router.include_router(pipeline.router)
 router.include_router(registration.router)
+router.include_router(sources.router)
 Limit = Annotated[int, Query(ge=1, le=200)]
 
 

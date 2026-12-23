@@ -37,3 +37,25 @@ The factory tracks production lots, the inspections performed on them and the wo
 **Ontology change set** is a proposal against one ontology revision. An engineer can review its effects on existing applications before accepting it.
 
 **Output mapping** identifies which pipeline result supplies an object type or link type. A source mapping identifies how raw inputs supply a pipeline.
+
+## Source data
+
+**Source definition** describes who is responsible for a raw table, how to identify a record, and what the timestamps and corrections mean.
+
+**Event time** is when a business event occurred, such as the completion of an inspection.
+
+**Effective interval** is the time during which a fact holds. It includes the start and excludes the end. An open end means the fact continues to apply.
+
+**Source modification time** is when the source recorded a change to a fact.
+
+**Delivery time** is when a complete extraction became available to the platform.
+
+**Complete through** is the instant through which the producer confirms that a specific extraction covers the business activity it represents. A quiet shift can be fully covered even when it has no inspections.
+
+## Coordinated delivery
+
+**Extraction group** is a set of sources whose snapshots must become available together. An order and its lots may need the same export even when the shift calendar is updated separately.
+
+**Extraction** is one coordinated export of every source in a group. It identifies the exact snapshots that belong together.
+
+**Export manifest** is the producer's declaration of which files form one complete export.

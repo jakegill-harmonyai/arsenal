@@ -12,7 +12,8 @@ from zipfile import ZipFile
 import pyarrow as pa
 import pyarrow.parquet as pq
 from pydantic import Field, model_validator
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import Connection as SQLSession
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
 
@@ -88,13 +89,44 @@ def discover(config: SQLProfile) -> list[str]:
 
 
 @contextmanager
-def _relation(config: SQLConnection, resource: str):
-    from dlt.sources.sql_database import sql_table
+def consistent_read(config: SQLConnection, resources: list[str]) -> Iterator[SQLSession]:
+    """All data cursors in this export share the same physical connection and transaction."""
+    engine = _engine(config)
+    try:
+        with engine.connect() as connection:
+            if config.connector == "sqlite":
+                # The sqlite driver otherwise defers BEGIN past SELECTs.
+                connection.exec_driver_sql("BEGIN")
+            else:
+                isolation = "SNAPSHOT" if config.connector == "mssql" else "REPEATABLE READ"
+                connection.execution_options(isolation_level=isolation)
+                connection.begin()
+            if config.connector == "mysql":
+                storage = text("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = COALESCE(:db, DATABASE()) AND TABLE_NAME = :name")
+                for resource in resources:
+                    if connection.scalar(storage, {"db": config.schema_name, "name": config.resources[resource]}) != "InnoDB":
+                        raise SourceError("A consistent MySQL group requires InnoDB base tables")
+            yield connection
+            # Closing rolls back this read-only transaction.
+    finally:
+        engine.dispose()
+
+
+@contextmanager
+def _relation(config: SQLConnection, resource: str, session: SQLSession | None = None):
+    from dlt.sources.sql_database import TableLoader, sql_table
+
+    class SnapshotLoader(TableLoader):
+        # Keep dlt's projection and Arrow conversion, but share the export's open transaction.
+        def _load_rows(self, query, backend_kwargs):
+            with session.execute(query.execution_options(yield_per=self.chunk_size)) as result:
+                yield from self._convert_result(result, backend_kwargs)
 
     engine = _engine(config)
     try:
         yield sql_table(
             credentials=engine,
+            table_loader_class=SnapshotLoader if session is not None else None,
             table=config.resources[resource],
             schema=config.schema_name,
             backend="pyarrow",
@@ -157,12 +189,14 @@ def _excel(path: Path, sheet: str | None) -> pa.Table:
 
 
 @contextmanager
-def read(config: SQLConnection | FileConnection, resource: str, path: Path | None = None) -> Iterator[pa.RecordBatchReader]:
+def read(
+    config: SQLConnection | FileConnection, resource: str, path: Path | None = None, *, session: SQLSession | None = None
+) -> Iterator[pa.RecordBatchReader]:
     """Keep the underlying cursor or file open until the Iceberg writer finishes."""
     if isinstance(config, SQLConnection):
         from dlt.common.libs.pyarrow import columns_to_arrow
 
-        with _relation(config, resource) as table:
+        with _relation(config, resource, session) as table:
 
             def empty_schema():
                 schema = columns_to_arrow(table.columns, None, "UTC")

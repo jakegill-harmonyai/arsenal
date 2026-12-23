@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from ontology.model import Snapshot
 from src.models.ontology.model import OntologyRun
 from src.models.ontology.registry import OntologyRunKind, OntologyRunStatus
+from src.services.ontology.run.sources import pin_sources
 
 
 def enqueue(
@@ -41,4 +42,7 @@ def enqueue(
         .on_conflict_do_nothing(index_elements=["catalog", "request_id"])
         .returning(OntologyRun.id)
     )
-    return session.scalar(statement)
+    run_id = session.scalar(statement)
+    if run_id is not None:
+        pin_sources(session, run_id, catalog, inputs, replay_of)
+    return run_id

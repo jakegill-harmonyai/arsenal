@@ -21,6 +21,7 @@ from src.services.ontology.pipeline.catalog import require_active
 from src.services.ontology.publication.pins import current_pins
 from src.services.ontology.refresh.policy import RefreshPolicyService, RefreshPolicyServiceDep
 from src.services.ontology.run.queue import enqueue
+from src.services.ontology.run.sources import run_detail
 
 
 class RunService:
@@ -35,8 +36,11 @@ class RunService:
 
     # region Core - Runs
 
+    def _detail(self, run: OntologyRun) -> RunDetailRead:
+        return run_detail(self.db_session, run)
+
     def get_run(self, run_id: int) -> RunDetailRead:
-        return RunDetailRead.to_run_detail_read(self._query_run(run_id))
+        return self._detail(self._query_run(run_id))
 
     def get_runs(self, pipeline: str | None, status: OntologyRunStatus | None, limit: int, cursor: str | None) -> Page[RunRead]:
         '''Run history cursors apply only to the original filters.'''
@@ -58,7 +62,7 @@ class RunService:
         '''Revoking the claim prevents an active worker from publishing a late result.'''
         run = self._query_run(run_id, lock=True)
         if run.status == OntologyRunStatus.CANCELLED:
-            return RunDetailRead.to_run_detail_read(run)
+            return self._detail(run)
         if run.status not in (OntologyRunStatus.QUEUED, OntologyRunStatus.RUNNING):
             raise HTTPException(409, "Run already finished")
         run.status = OntologyRunStatus.CANCELLED
@@ -66,7 +70,7 @@ class RunService:
         run.claim_id = run.lease_until = None
         run.finished_at = func.clock_timestamp()
         self.db_session.flush()
-        result = RunDetailRead.to_run_detail_read(run)
+        result = self._detail(run)
         self.db_session.commit()
         return result
 
@@ -78,7 +82,7 @@ class RunService:
         existing = self._query_run_by_request_id(request_id)
         if existing:
             self._refuse_conflicting_request(existing, binding_id, kind, replay_of, runtime)
-            return RunDetailRead.to_run_detail_read(existing)
+            return self._detail(existing)
 
         binding, definition, default_runtime = self.bindings.get_binding_definition(binding_id)
         if not original and binding.pipeline in self.catalog.installation.retired:
@@ -86,7 +90,7 @@ class RunService:
         runtime = runtime or default_runtime
         config = self.catalog.get_runtime(runtime, definition)
         if original:
-            self.catalog.refuse_uninstalled_binding(binding, definition)
+            self.catalog.refuse_uninstalled_binding(binding, definition, replay=True)
             inputs = {name: Snapshot.model_validate(value) for name, value in original.inputs.items()}
             if runtime == original.runtime and original.runtime_config != config.model_dump():
                 raise HTTPException(409, "Original runtime configuration changed")
@@ -100,7 +104,7 @@ class RunService:
                 existing = self._query_run_by_request_id(request_id)
                 if existing:
                     self._refuse_conflicting_request(existing, binding_id, kind, replay_of, runtime)
-                    return RunDetailRead.to_run_detail_read(existing)
+                    return self._detail(existing)
             if active_id(self.db_session, self.name, shared=True) != installation.model_revision:
                 raise HTTPException(409, "Ontology changed during submission. Retry with the active model.")
             if binding.pipeline in installation.managed:
@@ -129,7 +133,7 @@ class RunService:
         )
         run = self._query_run_by_request_id(request_id)
         self._refuse_conflicting_request(run, binding_id, kind, replay_of, runtime)
-        result = RunDetailRead.to_run_detail_read(run)
+        result = self._detail(run)
         self.db_session.commit()
         return result
 

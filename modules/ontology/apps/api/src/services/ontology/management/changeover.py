@@ -11,7 +11,7 @@ from src.schemas.ontology.management import ContractMigration, Definition, Revie
 from src.services.ontology.catalog.service import CatalogService
 from src.services.ontology.contract.service import ContractService
 from src.services.ontology.publication.service import PublicationService
-from src.services.ontology.readiness.pipelines import assess_pipelines, delivery_times
+from src.services.ontology.readiness.pipelines import assess_pipelines
 from src.services.ontology.readiness.service import assess_application, assess_resources
 from src.services.ontology.refresh.service import RefreshService
 
@@ -86,8 +86,7 @@ class ContractPlan:
         following = _inventory(candidates, candidates.view, runs)
         session, view = candidates.session, candidates.view
         sources = RefreshService(session, view, PublicationService(session, candidates.catalog)).sources()
-        times = delivery_times(session, view.name, runs, sources)
-        pipelines = assess_pipelines(view, session.scalar(select(func.clock_timestamp())), runs, {}, sources, times, {})
+        pipelines = assess_pipelines(session, view, session.scalar(select(func.clock_timestamp())), runs, {}, sources, {})
         resources = assess_resources(view, following, pipelines)
         for row in contracts:
             app = str(row.application_id)
@@ -123,7 +122,13 @@ class ContractPlan:
                         review.issues.append(f"{app}: {status.alias}: {' '.join(status.issues)}")
                     if status.required and status.status == "bound" and not status.usable and candidates.needed.intersection(status.pipelines):
                         sources_at_risk = sorted(set(status.expired_sources + status.unknown_sources))
-                        problem = f"source age unavailable or expired for {', '.join(sources_at_risk)}" if sources_at_risk else status.state
+                        coverage = sorted(set(status.expired_coverage + status.unknown_coverage))
+                        reasons = []
+                        if sources_at_risk:
+                            reasons.append(f"source age unavailable or expired for {', '.join(sources_at_risk)}")
+                        if coverage:
+                            reasons.append(f"coverage unavailable or expired for {', '.join(coverage)}")
+                        problem = ". ".join(reasons) or status.state
                         review.issues.append(f"{app}: {status.alias}: {problem}")
             if migrated:
                 review.contract_migrations.append(ContractMigration(application_id=app, revision=row.revision, resources=sorted(migrated)))

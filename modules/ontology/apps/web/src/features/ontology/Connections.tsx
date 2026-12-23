@@ -79,6 +79,7 @@ export default function Connections({ items, route, navigate }: ViewProps) {
                 <TableHead>Connection</TableHead>
                 <TableHead>Resource</TableHead>
                 <TableHead className="hidden md:table-cell">Raw table</TableHead>
+                <TableHead className="hidden lg:table-cell">Delivery</TableHead>
                 <TableHead>Latest sync</TableHead>
                 <TableHead className="hidden text-right lg:table-cell">Rows</TableHead>
               </TableRow>
@@ -109,6 +110,9 @@ export default function Connections({ items, route, navigate }: ViewProps) {
                     )}
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{sync?.destination ?? "—"}</TableCell>
+                  <TableCell className="hidden lg:table-cell">
+                    {!sync ? "—" : sync.mode === "incremental" ? "Incremental" : sync.extraction_group ?? "Full replacement"}
+                  </TableCell>
                   <TableCell>
                     <Badge variant={sync?.latest_run?.status === "failed" ? "destructive" : "secondary"}>
                       {status(sync)}

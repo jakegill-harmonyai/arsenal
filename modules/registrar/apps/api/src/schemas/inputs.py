@@ -25,6 +25,13 @@ class ApplicationInput(InputModel):
     name: Name
     kind: Literal["dataset", "object", "link"]
     required: bool = True
+    max_coverage_age_seconds: int | None = Field(
+        default=None,
+        gt=0,
+        le=2147483647,
+        exclude_if=lambda value: value is None,
+        description="Maximum age of the completeness cutoff declared for each contributing source snapshot.",
+    )
     max_source_age_seconds: int | None = Field(
         default=None,
         gt=0,

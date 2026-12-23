@@ -63,6 +63,12 @@ export type ApplicationInput = {
      */
     required?: boolean;
     /**
+     * Max Coverage Age Seconds
+     *
+     * Maximum age of the completeness cutoff declared for each contributing source snapshot.
+     */
+    max_coverage_age_seconds?: number | null;
+    /**
      * Max Source Age Seconds
      *
      * Maximum delivery age of each source used by this input for the management readiness report.
@@ -130,6 +136,143 @@ export type ApplicationRequirements = {
      * Capabilities
      */
     capabilities: Array<Capability>;
+};
+
+/**
+ * BatchHistory
+ */
+export type BatchHistory = {
+    /**
+     * Cursor
+     */
+    cursor: number;
+    checkpoint: SnapshotRead | null;
+    /**
+     * Batches
+     */
+    batches: Array<BatchRead>;
+};
+
+/**
+ * BatchPin
+ */
+export type BatchPin = {
+    /**
+     * Batch Id
+     */
+    batch_id: string;
+    /**
+     * Extraction Id
+     */
+    extraction_id: string;
+    /**
+     * Through
+     */
+    through: number;
+};
+
+/**
+ * BatchRead
+ */
+export type BatchRead = {
+    /**
+     * Batch Id
+     */
+    batch_id: string;
+    /**
+     * Extraction Id
+     */
+    extraction_id: string;
+    /**
+     * Source Version
+     */
+    source_version: number;
+    /**
+     * Base Snapshot Id
+     */
+    base_snapshot_id: string;
+    /**
+     * After
+     */
+    after: number;
+    /**
+     * Through
+     */
+    through: number;
+    /**
+     * Event Count
+     */
+    event_count: number;
+    /**
+     * Applied Count
+     */
+    applied_count: number | null;
+    journal: SnapshotRead | null;
+    run: SyncRunRead;
+};
+
+/**
+ * BatchSummary
+ */
+export type BatchSummary = {
+    /**
+     * Extraction Id
+     */
+    extraction_id: string;
+    /**
+     * After
+     */
+    after: string;
+    /**
+     * Through
+     */
+    through: string;
+    /**
+     * Events
+     */
+    events: number;
+    /**
+     * Applied
+     */
+    applied: number | null;
+};
+
+/**
+ * BatchWrite
+ */
+export type BatchWrite = {
+    /**
+     * Batch Id
+     */
+    batch_id: string;
+    /**
+     * Extraction Id
+     */
+    extraction_id: string;
+    /**
+     * Source Version
+     */
+    source_version: number;
+    /**
+     * Base Snapshot Id
+     */
+    base_snapshot_id: string;
+    /**
+     * After
+     */
+    after: number;
+    /**
+     * Through
+     */
+    through: number;
+    /**
+     * Events
+     */
+    events: Array<Event>;
+    /**
+     * Complete Through
+     */
+    complete_through?: string | null;
 };
 
 /**
@@ -617,6 +760,58 @@ export type ConvertUnit = {
 };
 
 /**
+ * CoverageRead
+ */
+export type CoverageRead = {
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Table Uuid
+     */
+    table_uuid: string;
+    /**
+     * Snapshot Id
+     */
+    snapshot_id: string;
+    /**
+     * Complete Through
+     */
+    complete_through: string;
+    /**
+     * Table
+     */
+    table: string;
+    /**
+     * Recorded At
+     */
+    recorded_at: string;
+};
+
+/**
+ * CoverageWrite
+ */
+export type CoverageWrite = {
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Table Uuid
+     */
+    table_uuid: string;
+    /**
+     * Snapshot Id
+     */
+    snapshot_id: string;
+    /**
+     * Complete Through
+     */
+    complete_through: string;
+};
+
+/**
  * DatasetRead
  *
  * Describe the exact published pipeline definition without source mappings or executable SQL.
@@ -884,6 +1079,30 @@ export type Enumeration = {
 };
 
 /**
+ * Event
+ */
+export type Event = {
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Op
+     */
+    op: 'put' | 'delete';
+    /**
+     * Row
+     */
+    row: {
+        [key: string]: string | number | boolean | number | null;
+    };
+};
+
+/**
  * Evidence
  */
 export type Evidence = {
@@ -900,6 +1119,57 @@ export type Evidence = {
      */
     run_ids?: {
         [key: string]: number;
+    };
+};
+
+/**
+ * ExtractionRead
+ */
+export type ExtractionRead = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Group
+     */
+    group: string;
+    /**
+     * Request Id
+     */
+    request_id: string;
+    status: OntologyRunStatus;
+    /**
+     * Members
+     */
+    members: Array<SyncRunRead>;
+    /**
+     * Coverage
+     */
+    coverage: {
+        [key: string]: MemberCoverage;
+    };
+};
+
+/**
+ * ExtractionWrite
+ */
+export type ExtractionWrite = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Files
+     */
+    files?: {
+        [key: string]: string;
+    };
+    /**
+     * Coverage
+     */
+    coverage?: {
+        [key: string]: MemberCoverage;
     };
 };
 
@@ -982,6 +1252,50 @@ export type Group = {
 };
 
 /**
+ * GroupRead
+ */
+export type GroupRead = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Syncs
+     */
+    syncs: Array<string>;
+    /**
+     * Interval Seconds
+     */
+    interval_seconds?: number | null;
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Next Due
+     */
+    next_due: string | null;
+};
+
+/**
+ * GroupWrite
+ */
+export type GroupWrite = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Syncs
+     */
+    syncs: Array<string>;
+    /**
+     * Interval Seconds
+     */
+    interval_seconds?: number | null;
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -1015,6 +1329,20 @@ export type IdentityCheck = {
      * Missing
      */
     missing: number;
+};
+
+/**
+ * IncrementalRead
+ */
+export type IncrementalRead = {
+    /**
+     * Base Run Id
+     */
+    base_run_id: number;
+    /**
+     * Affected Keys
+     */
+    affected_keys: number;
 };
 
 /**
@@ -1162,6 +1490,18 @@ export type InputReadiness = {
      * Max Source Age Seconds
      */
     max_source_age_seconds: number | null;
+    /**
+     * Max Coverage Age Seconds
+     */
+    max_coverage_age_seconds: number | null;
+    /**
+     * Expired Coverage
+     */
+    expired_coverage: Array<string>;
+    /**
+     * Unknown Coverage
+     */
+    unknown_coverage: Array<string>;
     /**
      * Expired Sources
      */
@@ -1509,6 +1849,20 @@ export type Measure = {
      * Unit
      */
     unit: string;
+};
+
+/**
+ * MemberCoverage
+ */
+export type MemberCoverage = {
+    /**
+     * Source Version
+     */
+    source_version: number;
+    /**
+     * Complete Through
+     */
+    complete_through: string;
 };
 
 /**
@@ -1924,6 +2278,17 @@ export type Pattern = {
      * Pattern
      */
     pattern: string;
+};
+
+/**
+ * PinnedSource
+ */
+export type PinnedSource = {
+    definition: SourceVersionRead;
+    /**
+     * Complete Through
+     */
+    complete_through: string | null;
 };
 
 /**
@@ -3123,11 +3488,30 @@ export type RunDetailRead = {
      * Finished At
      */
     finished_at: string | null;
+    incremental?: IncrementalRead | null;
+    /**
+     * Batches
+     */
+    batches?: {
+        [key: string]: BatchPin;
+    };
     /**
      * Inputs
      */
     inputs: {
         [key: string]: SnapshotRead;
+    };
+    /**
+     * Extractions
+     */
+    extractions?: {
+        [key: string]: number;
+    };
+    /**
+     * Source Semantics
+     */
+    source_semantics?: {
+        [key: string]: PinnedSource;
     };
     output: SnapshotRead | null;
     /**
@@ -3324,6 +3708,23 @@ export type SourceDelivery = {
      * Freshness
      */
     freshness: 'current' | 'expired' | 'unknown' | 'unlimited';
+    definition: SourceVersionRead | null;
+    /**
+     * Table Replaced
+     */
+    table_replaced: boolean;
+    /**
+     * Complete Through
+     */
+    complete_through: string | null;
+    /**
+     * Coverage Age Seconds
+     */
+    coverage_age_seconds: number | null;
+    /**
+     * Coverage Freshness
+     */
+    coverage_freshness: 'current' | 'expired' | 'unknown' | 'unlimited';
 };
 
 /**
@@ -3361,6 +3762,148 @@ export type SourceRead = {
 };
 
 /**
+ * SourceVersionRead
+ */
+export type SourceVersionRead = {
+    /**
+     * Owner
+     */
+    owner: string;
+    /**
+     * Natural Key
+     */
+    natural_key: Array<string>;
+    /**
+     * Update Mode
+     */
+    update_mode: 'snapshot' | 'append' | 'changes';
+    /**
+     * Correction Policy
+     */
+    correction_policy: 'replace' | 'supersede' | 'none';
+    /**
+     * Timezone
+     */
+    timezone?: string;
+    /**
+     * Event Time
+     */
+    event_time?: string | null;
+    /**
+     * Modified At
+     */
+    modified_at?: string | null;
+    /**
+     * Valid From
+     */
+    valid_from?: string | null;
+    /**
+     * Valid To
+     */
+    valid_to?: string | null;
+    /**
+     * Max Delivery Age Seconds
+     */
+    max_delivery_age_seconds?: number | null;
+    /**
+     * Max Coverage Age Seconds
+     */
+    max_coverage_age_seconds?: number | null;
+    /**
+     * Table
+     */
+    table: string;
+    /**
+     * Table Uuid
+     */
+    table_uuid: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * SourceWrite
+ */
+export type SourceWrite = {
+    /**
+     * Owner
+     */
+    owner: string;
+    /**
+     * Natural Key
+     */
+    natural_key: Array<string>;
+    /**
+     * Update Mode
+     */
+    update_mode: 'snapshot' | 'append' | 'changes';
+    /**
+     * Correction Policy
+     */
+    correction_policy: 'replace' | 'supersede' | 'none';
+    /**
+     * Timezone
+     */
+    timezone?: string;
+    /**
+     * Event Time
+     */
+    event_time?: string | null;
+    /**
+     * Modified At
+     */
+    modified_at?: string | null;
+    /**
+     * Valid From
+     */
+    valid_from?: string | null;
+    /**
+     * Valid To
+     */
+    valid_to?: string | null;
+    /**
+     * Max Delivery Age Seconds
+     */
+    max_delivery_age_seconds?: number | null;
+    /**
+     * Max Coverage Age Seconds
+     */
+    max_coverage_age_seconds?: number | null;
+    /**
+     * Expected Version
+     */
+    expected_version: number;
+    /**
+     * Table Uuid
+     */
+    table_uuid: string;
+};
+
+/**
+ * StagedFile
+ */
+export type StagedFile = {
+    /**
+     * Sync
+     */
+    sync: string;
+    /**
+     * Sha256
+     */
+    sha256: string;
+    /**
+     * Size
+     */
+    size: number;
+};
+
+/**
  * SyncRead
  */
 export type SyncRead = {
@@ -3387,7 +3930,11 @@ export type SyncRead = {
     /**
      * Mode
      */
-    mode?: 'replace';
+    mode?: 'replace' | 'incremental';
+    /**
+     * Extraction Group
+     */
+    extraction_group?: string | null;
     /**
      * Connector
      */
@@ -3420,6 +3967,7 @@ export type SyncRead = {
  * SyncRunRead
  */
 export type SyncRunRead = {
+    batch?: BatchSummary | null;
     /**
      * Id
      */
@@ -3480,6 +4028,14 @@ export type SyncRunWrite = {
      * Request Id
      */
     request_id: string;
+    /**
+     * Source Version
+     */
+    source_version?: number | null;
+    /**
+     * Complete Through
+     */
+    complete_through?: string | null;
 };
 
 /**
@@ -3681,6 +4237,18 @@ export type InputReadinessWritable = {
      */
     max_source_age_seconds: number | null;
     /**
+     * Max Coverage Age Seconds
+     */
+    max_coverage_age_seconds: number | null;
+    /**
+     * Expired Coverage
+     */
+    expired_coverage: Array<string>;
+    /**
+     * Unknown Coverage
+     */
+    unknown_coverage: Array<string>;
+    /**
      * Expired Sources
      */
     expired_sources: Array<string>;
@@ -3861,6 +4429,45 @@ export type GetSyncsResponses = {
 
 export type GetSyncsResponse = GetSyncsResponses[keyof GetSyncsResponses];
 
+export type GetBatchesData = {
+    body?: never;
+    path: {
+        /**
+         * Name
+         */
+        name: string;
+    };
+    query?: {
+        /**
+         * Before
+         */
+        before?: number | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/ontology/syncs/{name}/batches';
+};
+
+export type GetBatchesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetBatchesError = GetBatchesErrors[keyof GetBatchesErrors];
+
+export type GetBatchesResponses = {
+    /**
+     * Successful Response
+     */
+    200: BatchHistory;
+};
+
+export type GetBatchesResponse = GetBatchesResponses[keyof GetBatchesResponses];
+
 export type GetSyncRunsData = {
     body?: never;
     path?: never;
@@ -3930,6 +4537,95 @@ export type GetSyncRunResponses = {
 };
 
 export type GetSyncRunResponse = GetSyncRunResponses[keyof GetSyncRunResponses];
+
+export type GetExtractionGroupsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/ontology/extraction-groups';
+};
+
+export type GetExtractionGroupsResponses = {
+    /**
+     * Response Get Extraction Groups
+     *
+     * Successful Response
+     */
+    200: Array<GroupRead>;
+};
+
+export type GetExtractionGroupsResponse = GetExtractionGroupsResponses[keyof GetExtractionGroupsResponses];
+
+export type GetExtractionsData = {
+    body?: never;
+    path: {
+        /**
+         * Name
+         */
+        name: string;
+    };
+    query?: {
+        /**
+         * Before
+         */
+        before?: number | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/ontology/extraction-groups/{name}/extractions';
+};
+
+export type GetExtractionsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExtractionsError = GetExtractionsErrors[keyof GetExtractionsErrors];
+
+export type GetExtractionsResponses = {
+    /**
+     * Response Get Extractions
+     *
+     * Successful Response
+     */
+    200: Array<ExtractionRead>;
+};
+
+export type GetExtractionsResponse = GetExtractionsResponses[keyof GetExtractionsResponses];
+
+export type GetExtractionData = {
+    body?: never;
+    path: {
+        /**
+         * Extraction Id
+         */
+        extraction_id: number;
+    };
+    query?: never;
+    url: '/ontology/extractions/{extraction_id}';
+};
+
+export type GetExtractionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExtractionError = GetExtractionErrors[keyof GetExtractionErrors];
+
+export type GetExtractionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExtractionRead;
+};
+
+export type GetExtractionResponse = GetExtractionResponses[keyof GetExtractionResponses];
 
 export type GetPipelineDraftsData = {
     body?: never;
@@ -4094,6 +4790,89 @@ export type ListManagedConnectionsResponses = {
 };
 
 export type ListManagedConnectionsResponse = ListManagedConnectionsResponses[keyof ListManagedConnectionsResponses];
+
+export type ListSourceDefinitionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/ontology/management/sources';
+};
+
+export type ListSourceDefinitionsResponses = {
+    /**
+     * Response List Source Definitions
+     *
+     * Successful Response
+     */
+    200: Array<SourceVersionRead>;
+};
+
+export type ListSourceDefinitionsResponse = ListSourceDefinitionsResponses[keyof ListSourceDefinitionsResponses];
+
+export type GetSourceDefinitionData = {
+    body?: never;
+    path: {
+        /**
+         * Table
+         */
+        table: string;
+    };
+    query?: {
+        /**
+         * Version
+         */
+        version?: number | null;
+    };
+    url: '/ontology/management/sources/{table}';
+};
+
+export type GetSourceDefinitionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSourceDefinitionError = GetSourceDefinitionErrors[keyof GetSourceDefinitionErrors];
+
+export type GetSourceDefinitionResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceVersionRead;
+};
+
+export type GetSourceDefinitionResponse = GetSourceDefinitionResponses[keyof GetSourceDefinitionResponses];
+
+export type GetSourceCoverageData = {
+    body?: never;
+    path: {
+        /**
+         * Table
+         */
+        table: string;
+    };
+    query?: never;
+    url: '/ontology/management/sources/{table}/coverage';
+};
+
+export type GetSourceCoverageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSourceCoverageError = GetSourceCoverageErrors[keyof GetSourceCoverageErrors];
+
+export type GetSourceCoverageResponses = {
+    /**
+     * Successful Response
+     */
+    200: CoverageRead;
+};
+
+export type GetSourceCoverageResponse = GetSourceCoverageResponses[keyof GetSourceCoverageResponses];
 
 export type GetOntologyReadinessData = {
     body?: never;

@@ -21,6 +21,7 @@ from src.schemas.ontology.run import ObjectRead, ObjectReferenceRead, RowsRead, 
 from src.services.ontology.catalog.service import CatalogService, CatalogServiceDep
 from src.services.ontology.publication.pins import current_pins, published
 from src.services.ontology.publication.reader import PublicationReader
+from src.services.ontology.run.sources import run_detail
 
 
 class PublicationService:
@@ -64,7 +65,8 @@ class PublicationService:
         return datasets
 
     def get_publication(self, pipeline: str) -> RunDetailRead:
-        return RunDetailRead.to_run_detail_read(self._query_publication(pipeline))
+        run = self._query_publication(pipeline)
+        return run_detail(self.db_session, run)
 
     def get_publication_rows(self, pipeline: str, body: PublicationQuery, *, expected: DatasetRead | None = None, columns: dict[str, str] | None = None) -> RowsRead:
         with self._reader(self._query_publication(pipeline, body.run_id, expected), columns) as reader:

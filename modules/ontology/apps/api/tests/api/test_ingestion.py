@@ -4,6 +4,7 @@ import io
 import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -176,7 +177,21 @@ def test_postgres_full_refresh(client, sources, monkeypatch):
     assert "ERP_READ_URL" not in inventory.text and "url_env" not in inventory.text
     with get_engine().begin() as db:
         db.execute(text("DELETE FROM orders WHERE order_id=1"))
-    refresh = finish(client, sources, submit_sql(client))
+    url = "/ontology/management/sources/raw.delivery"
+    config = {
+        "table_uuid": first["output"]["uuid"],
+        "expected_version": 0,
+        "owner": "Planning",
+        "natural_key": ["order_id"],
+        "update_mode": "snapshot",
+        "correction_policy": "replace",
+    }
+    assert client.put(url, json=config).is_success
+    body = {"request_id": str(uuid4()), "source_version": 1, "complete_through": "2025-06-10T15:00:00-04:00"}
+    refresh = finish(client, sources, client.post(f"{SYNCS}/orders/runs", json=body))
+    receipt = client.get(f"{url}/coverage").json()
+    assert receipt["snapshot_id"] == refresh["output"]["snapshot_id"]
+    assert datetime.fromisoformat(receipt["complete_through"]) == datetime.fromisoformat(body["complete_through"])
     assert refresh["row_count"] == 1
     assert refresh["output"]["uuid"] == first["output"]["uuid"]
     assert client.get(SOURCE, params={"preview_limit": 1}).json()["preview"]["rows"] == [{"order_id": 2, "site": "Toledo", "done": True}]

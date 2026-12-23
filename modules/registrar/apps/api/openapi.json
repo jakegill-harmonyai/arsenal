@@ -514,6 +514,20 @@
             "title": "Required",
             "default": true
           },
+          "max_coverage_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Coverage Age Seconds",
+            "description": "Maximum age of the completeness cutoff declared for each contributing source snapshot."
+          },
           "max_source_age_seconds": {
             "anyOf": [
               {

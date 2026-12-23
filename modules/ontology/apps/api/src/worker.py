@@ -19,7 +19,7 @@ from src.models.ontology.population import Candidate
 from src.models.ontology.values import CandidateRules
 from src.schemas.ontology.values import FieldRule
 from src.services.ontology.ingestion import worker as ingestion
-from src.services.ontology.ingestion.inventory import managed_inputs
+from src.services.ontology.ingestion.inventory import registered_sources
 from src.services.ontology.ingestion.profiles import with_connections
 from src.services.ontology.management.store import installed
 from src.services.ontology.management.validation import projection_rules, validate_output_values
@@ -49,6 +49,7 @@ def execute_attempt(installation: Installation, attempt: RunAttempt) -> bool:
     stop = Event()
     heartbeat = Thread(target=renew_lease, args=(attempt, stop), daemon=True)
     heartbeat.start()
+    affected = None
     failure = None
     transient = False
     try:
@@ -69,13 +70,16 @@ def execute_attempt(installation: Installation, attempt: RunAttempt) -> bool:
             raise ValueError("Installed runtime configuration changed")
         if installation.pipeline_definitions.get(run.pipeline.identifier) != run.pipeline:
             raise ValueError("Installed pipeline changed")
-        if set(tables(run.binding)) - set(installation.tables) - managed_inputs(installation).keys():
+        if set(tables(run.binding)) - registered_sources(installation):
             raise ValueError("Source is no longer registered")
         keys = {field: f"link:{field}:{parent}" for field, parent in endpoints.items()}
         columns = {field: installation.pipeline_definitions[parent].output.key[0] for field, parent in endpoints.items()}
         if set(run.inputs) != set(tables(run.binding)) | set(keys.values()):
             raise ValueError("Installed link endpoints changed")
-        execute_run(installation.catalog, run, config, endpoint_columns=columns, endpoints={field: run.inputs[key] for field, key in keys.items()})
+        affected = execute_run(
+            installation.catalog, run, config, endpoint_columns=columns,
+            endpoints={field: run.inputs[key] for field, key in keys.items()}, prior=attempt.prior, verify=attempt.verify,
+        )
         validate_output_values(installation.catalog, run, rules)
     except NoSuchTableError:
         failure = "Source table unavailable"
@@ -91,7 +95,7 @@ def execute_attempt(installation: Installation, attempt: RunAttempt) -> bool:
         stop.set()
         heartbeat.join()
     with Session(get_engine()) as session:
-        return RunAttemptService(session, installation.name).end_run(attempt, failure, transient=transient)
+        return RunAttemptService(session, installation.name).end_run(attempt, failure, transient=transient, affected=affected)
 
 
 def sync_once(installation: Installation) -> bool:

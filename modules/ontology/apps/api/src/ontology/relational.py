@@ -44,11 +44,12 @@ LOCAL_SQL = SQLDialect('"', "VARCHAR", "TIMESTAMPTZ")
 DISTRIBUTED_SQL = SparkSQL("`", "STRING", "TIMESTAMP", "regexp_like", "raise_error")
 
 
-def render(plan: QueryPlan, inputs: dict[str, Input], dialect: SQLDialect, *, legacy: bool = False) -> str:
+def render(plan: QueryPlan, inputs: dict[str, Input], dialect: SQLDialect, *, legacy: bool = False, aliases: dict[str, str] | None = None) -> str:
     """Build named CTEs. Only the legacy catalog reader needs the old REPLACE spelling."""
     types = {"int": "BIGINT", "string": dialect.string, "boolean": "BOOLEAN", "instant": dialect.timestamp}
     quote = dialect.quote
-    sources = {name: quote(name) for name in inputs}
+    aliases = aliases or {}
+    sources = {name: quote(aliases.get(name, name)) for name in inputs}
     fields = {name: sorted(relation.fields) for name, relation in inputs.items()}
     expressions = []
     for index, step in enumerate(plan.steps):
@@ -79,7 +80,7 @@ def render(plan: QueryPlan, inputs: dict[str, Input], dialect: SQLDialect, *, le
             names = [*names, *sorted(step.columns)]
             selected = ["l.*", *(f"r.{quote(field)} AS {quote(alias)}" for alias, field in sorted(step.columns.items()))]
             on = " AND ".join(f"l.{quote(k)} = r.{quote(v)}" for k, v in sorted(step.match.items()))
-            sql = f"SELECT {', '.join(selected)} FROM {source} l JOIN {quote(step.right)} r ON {on}"
+            sql = f"SELECT {', '.join(selected)} FROM {source} l JOIN {sources[step.right]} r ON {on}"
         elif isinstance(step, Group):
             names = [*step.by, step.count]
             columns = ", ".join(map(quote, step.by))

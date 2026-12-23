@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { discoverRelations, getApplicationLinks, getApplicationObject, getApplicationRelationship, getBinding, getBindingPreview, getBindings, getConnectionResources, getConnections, getConnectors, getContract, getContractResources, getContracts, getDatasets, getDraft, getInputLinks, getInputObject, getLinkedObjects, getLinkTypes, getObject, getObjectTypes, getOntologyChange, getOntologyChanges, getOntologyModel, getOntologyReadiness, getOntologyRevision, getOntologyRevisions, getPipelineDraft, getPipelineDrafts, getPipelines, getPublication, getRefreshDecisions, getRefreshPolicies, getRelatedObject, getRun, getRunRows, getRuns, getRuntimes, getSource, getSources, getSyncRun, getSyncRuns, getSyncs, inspectPipeline, listApplicationDatasets, listApplicationInputs, listApplicationLinkTypes, listApplicationObjectTypes, listManagedConnections, listProfiles, type Options } from '../sdk.gen';
-import type { DiscoverRelationsData, DiscoverRelationsError, DiscoverRelationsResponse, GetApplicationLinksData, GetApplicationLinksError, GetApplicationLinksResponse, GetApplicationObjectData, GetApplicationObjectError, GetApplicationObjectResponse, GetApplicationRelationshipData, GetApplicationRelationshipError, GetApplicationRelationshipResponse, GetBindingData, GetBindingError, GetBindingPreviewData, GetBindingPreviewError, GetBindingPreviewResponse, GetBindingResponse, GetBindingsData, GetBindingsError, GetBindingsResponse, GetConnectionResourcesData, GetConnectionResourcesError, GetConnectionResourcesResponse, GetConnectionsData, GetConnectionsResponse, GetConnectorsData, GetConnectorsResponse, GetContractData, GetContractError, GetContractResourcesData, GetContractResourcesResponse, GetContractResponse, GetContractsData, GetContractsResponse, GetDatasetsData, GetDatasetsResponse, GetDraftData, GetDraftError, GetDraftResponse, GetInputLinksData, GetInputLinksError, GetInputLinksResponse, GetInputObjectData, GetInputObjectError, GetInputObjectResponse, GetLinkedObjectsData, GetLinkedObjectsError, GetLinkedObjectsResponse, GetLinkTypesData, GetLinkTypesResponse, GetObjectData, GetObjectError, GetObjectResponse, GetObjectTypesData, GetObjectTypesResponse, GetOntologyChangeData, GetOntologyChangeError, GetOntologyChangeResponse, GetOntologyChangesData, GetOntologyChangesError, GetOntologyChangesResponse, GetOntologyModelData, GetOntologyModelResponse, GetOntologyReadinessData, GetOntologyReadinessResponse, GetOntologyRevisionData, GetOntologyRevisionError, GetOntologyRevisionResponse, GetOntologyRevisionsData, GetOntologyRevisionsError, GetOntologyRevisionsResponse, GetPipelineDraftData, GetPipelineDraftError, GetPipelineDraftResponse, GetPipelineDraftsData, GetPipelineDraftsError, GetPipelineDraftsResponse, GetPipelinesData, GetPipelinesResponse, GetPublicationData, GetPublicationError, GetPublicationResponse, GetRefreshDecisionsData, GetRefreshDecisionsError, GetRefreshDecisionsResponse, GetRefreshPoliciesData, GetRefreshPoliciesResponse, GetRelatedObjectData, GetRelatedObjectError, GetRelatedObjectResponse, GetRunData, GetRunError, GetRunResponse, GetRunRowsData, GetRunRowsError, GetRunRowsResponse, GetRunsData, GetRunsError, GetRunsResponse, GetRuntimesData, GetRuntimesResponse, GetSourceData, GetSourceError, GetSourceResponse, GetSourcesData, GetSourcesResponse, GetSyncRunData, GetSyncRunError, GetSyncRunResponse, GetSyncRunsData, GetSyncRunsError, GetSyncRunsResponse, GetSyncsData, GetSyncsResponse, InspectPipelineData, InspectPipelineError, InspectPipelineResponse, ListApplicationDatasetsData, ListApplicationDatasetsError, ListApplicationDatasetsResponse, ListApplicationInputsData, ListApplicationInputsError, ListApplicationInputsResponse, ListApplicationLinkTypesData, ListApplicationLinkTypesError, ListApplicationLinkTypesResponse, ListApplicationObjectTypesData, ListApplicationObjectTypesError, ListApplicationObjectTypesResponse, ListManagedConnectionsData, ListManagedConnectionsResponse, ListProfilesData, ListProfilesResponse } from '../types.gen';
+import { discoverRelations, getApplicationLinks, getApplicationObject, getApplicationRelationship, getBatches, getBinding, getBindingPreview, getBindings, getConnectionResources, getConnections, getConnectors, getContract, getContractResources, getContracts, getDatasets, getDraft, getExtraction, getExtractionGroups, getExtractions, getInputLinks, getInputObject, getLinkedObjects, getLinkTypes, getObject, getObjectTypes, getOntologyChange, getOntologyChanges, getOntologyModel, getOntologyReadiness, getOntologyRevision, getOntologyRevisions, getPipelineDraft, getPipelineDrafts, getPipelines, getPublication, getRefreshDecisions, getRefreshPolicies, getRelatedObject, getRun, getRunRows, getRuns, getRuntimes, getSource, getSourceCoverage, getSourceDefinition, getSources, getSyncRun, getSyncRuns, getSyncs, inspectPipeline, listApplicationDatasets, listApplicationInputs, listApplicationLinkTypes, listApplicationObjectTypes, listManagedConnections, listProfiles, listSourceDefinitions, type Options } from '../sdk.gen';
+import type { DiscoverRelationsData, DiscoverRelationsError, DiscoverRelationsResponse, GetApplicationLinksData, GetApplicationLinksError, GetApplicationLinksResponse, GetApplicationObjectData, GetApplicationObjectError, GetApplicationObjectResponse, GetApplicationRelationshipData, GetApplicationRelationshipError, GetApplicationRelationshipResponse, GetBatchesData, GetBatchesError, GetBatchesResponse, GetBindingData, GetBindingError, GetBindingPreviewData, GetBindingPreviewError, GetBindingPreviewResponse, GetBindingResponse, GetBindingsData, GetBindingsError, GetBindingsResponse, GetConnectionResourcesData, GetConnectionResourcesError, GetConnectionResourcesResponse, GetConnectionsData, GetConnectionsResponse, GetConnectorsData, GetConnectorsResponse, GetContractData, GetContractError, GetContractResourcesData, GetContractResourcesResponse, GetContractResponse, GetContractsData, GetContractsResponse, GetDatasetsData, GetDatasetsResponse, GetDraftData, GetDraftError, GetDraftResponse, GetExtractionData, GetExtractionError, GetExtractionGroupsData, GetExtractionGroupsResponse, GetExtractionResponse, GetExtractionsData, GetExtractionsError, GetExtractionsResponse, GetInputLinksData, GetInputLinksError, GetInputLinksResponse, GetInputObjectData, GetInputObjectError, GetInputObjectResponse, GetLinkedObjectsData, GetLinkedObjectsError, GetLinkedObjectsResponse, GetLinkTypesData, GetLinkTypesResponse, GetObjectData, GetObjectError, GetObjectResponse, GetObjectTypesData, GetObjectTypesResponse, GetOntologyChangeData, GetOntologyChangeError, GetOntologyChangeResponse, GetOntologyChangesData, GetOntologyChangesError, GetOntologyChangesResponse, GetOntologyModelData, GetOntologyModelResponse, GetOntologyReadinessData, GetOntologyReadinessResponse, GetOntologyRevisionData, GetOntologyRevisionError, GetOntologyRevisionResponse, GetOntologyRevisionsData, GetOntologyRevisionsError, GetOntologyRevisionsResponse, GetPipelineDraftData, GetPipelineDraftError, GetPipelineDraftResponse, GetPipelineDraftsData, GetPipelineDraftsError, GetPipelineDraftsResponse, GetPipelinesData, GetPipelinesResponse, GetPublicationData, GetPublicationError, GetPublicationResponse, GetRefreshDecisionsData, GetRefreshDecisionsError, GetRefreshDecisionsResponse, GetRefreshPoliciesData, GetRefreshPoliciesResponse, GetRelatedObjectData, GetRelatedObjectError, GetRelatedObjectResponse, GetRunData, GetRunError, GetRunResponse, GetRunRowsData, GetRunRowsError, GetRunRowsResponse, GetRunsData, GetRunsError, GetRunsResponse, GetRuntimesData, GetRuntimesResponse, GetSourceCoverageData, GetSourceCoverageError, GetSourceCoverageResponse, GetSourceData, GetSourceDefinitionData, GetSourceDefinitionError, GetSourceDefinitionResponse, GetSourceError, GetSourceResponse, GetSourcesData, GetSourcesResponse, GetSyncRunData, GetSyncRunError, GetSyncRunResponse, GetSyncRunsData, GetSyncRunsError, GetSyncRunsResponse, GetSyncsData, GetSyncsResponse, InspectPipelineData, InspectPipelineError, InspectPipelineResponse, ListApplicationDatasetsData, ListApplicationDatasetsError, ListApplicationDatasetsResponse, ListApplicationInputsData, ListApplicationInputsError, ListApplicationInputsResponse, ListApplicationLinkTypesData, ListApplicationLinkTypesError, ListApplicationLinkTypesResponse, ListApplicationObjectTypesData, ListApplicationObjectTypesError, ListApplicationObjectTypesResponse, ListManagedConnectionsData, ListManagedConnectionsResponse, ListProfilesData, ListProfilesResponse, ListSourceDefinitionsData, ListSourceDefinitionsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -111,14 +111,16 @@ export const getSyncsOptions = (options?: Options<GetSyncsData>) => queryOptions
     queryKey: getSyncsQueryKey(options)
 });
 
-export const getSyncRunsQueryKey = (options?: Options<GetSyncRunsData>) => createQueryKey('getSyncRuns', options);
+export const getBatchesQueryKey = (options: Options<GetBatchesData>) => createQueryKey('getBatches', options);
 
 /**
- * Get Sync Runs
+ * Get Batches
+ *
+ * Read the committed cursor independently of queued and failed deliveries.
  */
-export const getSyncRunsOptions = (options?: Options<GetSyncRunsData>) => queryOptions<GetSyncRunsResponse, GetSyncRunsError, GetSyncRunsResponse, ReturnType<typeof getSyncRunsQueryKey>>({
+export const getBatchesOptions = (options: Options<GetBatchesData>) => queryOptions<GetBatchesResponse, GetBatchesError, GetBatchesResponse, ReturnType<typeof getBatchesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
-        const { data } = await getSyncRuns({
+        const { data } = await getBatches({
             ...options,
             ...queryKey[0],
             signal,
@@ -126,7 +128,7 @@ export const getSyncRunsOptions = (options?: Options<GetSyncRunsData>) => queryO
         });
         return data;
     },
-    queryKey: getSyncRunsQueryKey(options)
+    queryKey: getBatchesQueryKey(options)
 });
 
 const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>>(queryKey: QueryKey<Options>, page: K) => {
@@ -157,6 +159,56 @@ const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'hea
     }
     return params as unknown as typeof page;
 };
+
+export const getBatchesInfiniteQueryKey = (options: Options<GetBatchesData>): QueryKey<Options<GetBatchesData>> => createQueryKey('getBatches', options, true);
+
+/**
+ * Get Batches
+ *
+ * Read the committed cursor independently of queued and failed deliveries.
+ */
+export const getBatchesInfiniteOptions = (options: Options<GetBatchesData>) => {
+    const opts = infiniteQueryOptions<GetBatchesResponse, GetBatchesError, InfiniteData<GetBatchesResponse>, QueryKey<Options<GetBatchesData>>, number | null | Pick<QueryKey<Options<GetBatchesData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<GetBatchesData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    before: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await getBatches({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: getBatchesInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const getSyncRunsQueryKey = (options?: Options<GetSyncRunsData>) => createQueryKey('getSyncRuns', options);
+
+/**
+ * Get Sync Runs
+ */
+export const getSyncRunsOptions = (options?: Options<GetSyncRunsData>) => queryOptions<GetSyncRunsResponse, GetSyncRunsError, GetSyncRunsResponse, ReturnType<typeof getSyncRunsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getSyncRuns({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getSyncRunsQueryKey(options)
+});
 
 export const getSyncRunsInfiniteQueryKey = (options?: Options<GetSyncRunsData>): QueryKey<Options<GetSyncRunsData>> => createQueryKey('getSyncRuns', options, true);
 
@@ -204,6 +256,90 @@ export const getSyncRunOptions = (options: Options<GetSyncRunData>) => queryOpti
         return data;
     },
     queryKey: getSyncRunQueryKey(options)
+});
+
+export const getExtractionGroupsQueryKey = (options?: Options<GetExtractionGroupsData>) => createQueryKey('getExtractionGroups', options);
+
+/**
+ * Get Extraction Groups
+ */
+export const getExtractionGroupsOptions = (options?: Options<GetExtractionGroupsData>) => queryOptions<GetExtractionGroupsResponse, DefaultError, GetExtractionGroupsResponse, ReturnType<typeof getExtractionGroupsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getExtractionGroups({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getExtractionGroupsQueryKey(options)
+});
+
+export const getExtractionsQueryKey = (options: Options<GetExtractionsData>) => createQueryKey('getExtractions', options);
+
+/**
+ * Get Extractions
+ */
+export const getExtractionsOptions = (options: Options<GetExtractionsData>) => queryOptions<GetExtractionsResponse, GetExtractionsError, GetExtractionsResponse, ReturnType<typeof getExtractionsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getExtractions({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getExtractionsQueryKey(options)
+});
+
+export const getExtractionsInfiniteQueryKey = (options: Options<GetExtractionsData>): QueryKey<Options<GetExtractionsData>> => createQueryKey('getExtractions', options, true);
+
+/**
+ * Get Extractions
+ */
+export const getExtractionsInfiniteOptions = (options: Options<GetExtractionsData>) => {
+    const opts = infiniteQueryOptions<GetExtractionsResponse, GetExtractionsError, InfiniteData<GetExtractionsResponse>, QueryKey<Options<GetExtractionsData>>, number | null | Pick<QueryKey<Options<GetExtractionsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<GetExtractionsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    before: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await getExtractions({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: getExtractionsInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const getExtractionQueryKey = (options: Options<GetExtractionData>) => createQueryKey('getExtraction', options);
+
+/**
+ * Get Extraction
+ */
+export const getExtractionOptions = (options: Options<GetExtractionData>) => queryOptions<GetExtractionResponse, GetExtractionError, GetExtractionResponse, ReturnType<typeof getExtractionQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getExtraction({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getExtractionQueryKey(options)
 });
 
 export const getPipelineDraftsQueryKey = (options?: Options<GetPipelineDraftsData>) => createQueryKey('getPipelineDrafts', options);
@@ -342,6 +478,60 @@ export const listManagedConnectionsOptions = (options?: Options<ListManagedConne
         return data;
     },
     queryKey: listManagedConnectionsQueryKey(options)
+});
+
+export const listSourceDefinitionsQueryKey = (options?: Options<ListSourceDefinitionsData>) => createQueryKey('listSourceDefinitions', options);
+
+/**
+ * List Source Definitions
+ */
+export const listSourceDefinitionsOptions = (options?: Options<ListSourceDefinitionsData>) => queryOptions<ListSourceDefinitionsResponse, DefaultError, ListSourceDefinitionsResponse, ReturnType<typeof listSourceDefinitionsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listSourceDefinitions({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listSourceDefinitionsQueryKey(options)
+});
+
+export const getSourceDefinitionQueryKey = (options: Options<GetSourceDefinitionData>) => createQueryKey('getSourceDefinition', options);
+
+/**
+ * Get Source Definition
+ */
+export const getSourceDefinitionOptions = (options: Options<GetSourceDefinitionData>) => queryOptions<GetSourceDefinitionResponse, GetSourceDefinitionError, GetSourceDefinitionResponse, ReturnType<typeof getSourceDefinitionQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getSourceDefinition({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getSourceDefinitionQueryKey(options)
+});
+
+export const getSourceCoverageQueryKey = (options: Options<GetSourceCoverageData>) => createQueryKey('getSourceCoverage', options);
+
+/**
+ * Get Source Coverage
+ */
+export const getSourceCoverageOptions = (options: Options<GetSourceCoverageData>) => queryOptions<GetSourceCoverageResponse, GetSourceCoverageError, GetSourceCoverageResponse, ReturnType<typeof getSourceCoverageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getSourceCoverage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getSourceCoverageQueryKey(options)
 });
 
 export const getOntologyReadinessQueryKey = (options?: Options<GetOntologyReadinessData>) => createQueryKey('getOntologyReadiness', options);

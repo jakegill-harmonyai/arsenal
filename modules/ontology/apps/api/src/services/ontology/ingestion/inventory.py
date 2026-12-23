@@ -9,6 +9,7 @@ from ontology.connectors import Connection
 from ontology.model import Snapshot
 from src.lib.db.session import get_engine
 from src.lib.installation import Installation
+from src.models.ontology.extraction import ExtractionGroup, GroupMember
 from src.models.ontology.model import OntologySync, OntologySyncRun
 from src.models.ontology.registry import OntologyRunStatus
 
@@ -31,12 +32,27 @@ def installed(installation: Installation, sync: OntologySync) -> bool:
     )
 
 
+def registered_sources(installation: Installation) -> set[str]:
+    """Existing pins only need an approved resource, even while a group awaits its first export."""
+    names = set(installation.tables)
+    if installation.connections:
+        with Session(get_engine()) as session:
+            rows = session.scalars(select(OntologySync).where(OntologySync.catalog == installation.name, OntologySync.checkpoint.is_not(None)))
+            names.update(sync.destination for sync in rows if installed(installation, sync))
+    return names
+
+
 def managed_inputs(installation: Installation) -> dict[str, Snapshot]:
     """Registration and pinning use the same ledger read. The Iceberg head may be ahead of this commit."""
     if not installation.connections:
         return {}
     with Session(get_engine()) as session:
-        query = select(OntologySync).where(OntologySync.catalog == installation.name, OntologySync.checkpoint.is_not(None))
+        query = (
+            select(OntologySync)
+            .outerjoin(GroupMember, GroupMember.sync_id == OntologySync.id)
+            .outerjoin(ExtractionGroup, ExtractionGroup.id == GroupMember.group_id)
+            .where(OntologySync.catalog == installation.name, OntologySync.checkpoint.is_not(None), ExtractionGroup.ready.is_not(False))
+        )
         return {
             sync.destination: Snapshot.model_validate(sync.checkpoint)
             for sync in session.scalars(query.order_by(OntologySync.id))
@@ -46,7 +62,7 @@ def managed_inputs(installation: Installation) -> dict[str, Snapshot]:
 
 def sync_inventory(
     catalog: str, destinations: set[str] | None = None, *, completed_only: bool = False
-) -> Select[tuple[OntologySync, OntologySyncRun | None, datetime | None]]:
+) -> Select[tuple[OntologySync, OntologySyncRun | None, datetime | None, ExtractionGroup | None]]:
     """A pending upload must not clear a failure before it has committed a new checkpoint."""
     latest_attempt = func.max(OntologySyncRun.id)
     if completed_only:
@@ -66,7 +82,9 @@ def sync_inventory(
         .subquery()
     )
     return (
-        select(OntologySync, OntologySyncRun, success.finished_at)
+        select(OntologySync, OntologySyncRun, success.finished_at, ExtractionGroup)
+        .outerjoin(GroupMember, GroupMember.sync_id == OntologySync.id)
+        .outerjoin(ExtractionGroup, ExtractionGroup.id == GroupMember.group_id)
         .outerjoin(latest, latest.c.sync_id == OntologySync.id)
         .outerjoin(OntologySyncRun, OntologySyncRun.id == latest.c.run_id)
         .outerjoin(success, success.id == latest.c.success_id)

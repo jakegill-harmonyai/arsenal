@@ -116,14 +116,14 @@ class RefreshService:
 
     def sources(self, destinations: set[str] | None = None) -> dict[str, SourceState]:
         sources = {name: SourceState(None, RefreshBlocker(reason="static_source", dependency=name)) for name in self.installation.tables}
-        for sync, latest, last_success in self.session.execute(sync_inventory(self.catalog, destinations, completed_only=True)):
+        for sync, latest, last_success, group in self.session.execute(sync_inventory(self.catalog, destinations, completed_only=True)):
             name = sync.destination
             blocker = None
             if not installed(self.installation, sync):
                 blocker = RefreshBlocker(reason="uninstalled_source", dependency=name)
             elif latest and latest.status == Status.FAILED:
                 blocker = RefreshBlocker(reason="sync_failed", dependency=name)
-            checkpoint = Snapshot.model_validate(sync.checkpoint) if sync.checkpoint else None
+            checkpoint = Snapshot.model_validate(sync.checkpoint) if sync.checkpoint and (not group or group.ready) else None
             sources[name] = SourceState(checkpoint, blocker, last_success, sync.connection, sync.name, latest.id if latest else None)
         return sources
 

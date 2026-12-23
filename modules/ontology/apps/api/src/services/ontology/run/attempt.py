@@ -8,7 +8,9 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from ontology.engines import can_resubmit
-from ontology.model import Binding, Run
+from ontology.incremental import PriorResult, eligible
+from ontology.model import Binding, Run, Snapshot
+from src.models.ontology.batches import PartialRefresh
 from src.models.ontology.model import OntologyRun
 from src.models.ontology.population import Selection
 from src.models.ontology.registry import OntologyRunKind, OntologyRunStatus
@@ -28,6 +30,8 @@ class RunAttempt:
     manifest: Run
     runtime_config: dict
     ontology_revision: int | None
+    prior: PriorResult | None = None
+    verify: Snapshot | None = None
 
 
 class RunAttemptService:
@@ -77,15 +81,45 @@ class RunAttemptService:
             engine=run.runtime_config["engine"],
             engine_version="pending",
         )
-        attempt = RunAttempt(run.id, claim_id, run.attempt, manifest, run.runtime_config, run.ontology_revision)
+        prior = None
+        verify = None
+        if run.kind == OntologyRunKind.REFRESH and eligible(manifest):
+            prior = self._prior(run)
+        elif run.replay_of and self.db_session.get(PartialRefresh, run.replay_of):
+            verify = Snapshot.model_validate(self.db_session.get(OntologyRun, run.replay_of).output)
+        attempt = RunAttempt(run.id, claim_id, run.attempt, manifest, run.runtime_config, run.ontology_revision, prior, verify)
         self.db_session.commit()
         return attempt
+
+    def _prior(self, run: OntologyRun) -> PriorResult | None:
+        previous = self.db_session.scalar(
+            select(OntologyRun)
+            .where(
+                OntologyRun.catalog == run.catalog,
+                OntologyRun.binding_id == run.binding_id,
+                OntologyRun.id < run.id,
+                OntologyRun.kind == OntologyRunKind.REFRESH,
+                OntologyRun.status == OntologyRunStatus.SUCCEEDED,
+            )
+            .order_by(OntologyRun.id.desc())
+            .limit(1)
+        )
+        if not previous or previous.ontology_revision != run.ontology_revision or previous.runtime_config != run.runtime_config:
+            return None
+        if previous.inputs.keys() != run.inputs.keys() or previous.inputs == run.inputs:
+            return None
+        return PriorResult(
+            previous.id,
+            {name: Snapshot.model_validate(ref) for name, ref in previous.inputs.items()},
+            Snapshot.model_validate(previous.output),
+            previous.engine_version,
+        )
 
     def amend_run_lease_until(self, attempt: RunAttempt) -> bool:
         '''Only the current worker may extend a live lease.'''
         return self._amend_run(attempt, lease_until=self._clock() + LEASE)
 
-    def end_run(self, attempt: RunAttempt, error: str | None = None, *, transient: bool = False) -> bool:
+    def end_run(self, attempt: RunAttempt, error: str | None = None, *, transient: bool = False, affected: int | None = None) -> bool:
         '''A successful run requires a validated output snapshot.'''
         run = attempt.manifest
         if error is not None and transient:
@@ -107,6 +141,7 @@ class RunAttemptService:
             attempt,
             status=OntologyRunStatus.SUCCEEDED if error is None else OntologyRunStatus.FAILED,
             output=run.output.model_dump() if error is None else None,
+            affected=affected,
             engine_version=None if run.engine_version == "pending" else run.engine_version,
             error=error,
             finished_at=self._clock(),
@@ -114,7 +149,7 @@ class RunAttemptService:
             lease_until=None,
         )
 
-    def _amend_run(self, attempt: RunAttempt, **values) -> bool:
+    def _amend_run(self, attempt: RunAttempt, *, affected: int | None = None, **values) -> bool:
         '''Late workers cannot change a cancelled, expired or reassigned run.'''
         statement = (
             update(OntologyRun)
@@ -133,6 +168,8 @@ class RunAttemptService:
             active_id(self.db_session, self.catalog, shared=True)
         changed = self.db_session.scalar(statement)
         if success and changed is not None:
+            if affected is not None and attempt.prior:
+                self.db_session.add(PartialRefresh(run_id=attempt.run_id, base_run_id=attempt.prior.run_id, affected_keys=affected))
             run = self.db_session.get(OntologyRun, attempt.run_id)
             if run.kind == OntologyRunKind.REFRESH and run.ontology_revision is not None:
                 self.db_session.execute(

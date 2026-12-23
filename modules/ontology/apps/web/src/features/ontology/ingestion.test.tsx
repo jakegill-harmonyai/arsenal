@@ -137,3 +137,24 @@ test("the source inspector distinguishes the pinned sync from the latest and kee
   expect(within(pinned).getByText("Used by this publication")).toBeTruthy();
   expect(screen.queryByLabelText("Select file")).toBeNull();
 });
+
+test("a failed change batch keeps the previous position visible", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const run = {
+    id: 8, sync: sync.name, request_id: "batch", attempt: 1, status: "failed" as const,
+    file_sha256: "abc", file_name: null, file_size: 42, output: null, row_count: null, error: "Invalid key",
+    created_at: "2026-01-01T00:00:00Z", started_at: null, finished_at: null,
+    batch: { extraction_id: "export", after: "71", through: "76", events: 5, applied: null },
+  };
+  client.setQueryData(["sync-history", sync.name, run.id, run.status], { pages: [[run]], pageParams: [undefined] });
+  render(
+    <QueryClientProvider client={client}>
+      <SourceDetails sync={{ ...sync, mode: "incremental", latest_run: run }} close={() => {}} />
+    </QueryClientProvider>,
+  );
+  const panel = within(screen.getByRole("dialog"));
+  expect(panel.getByText("71")).toBeTruthy();
+  expect(panel.getByText("Position 71 → 76")).toBeTruthy();
+  expect(panel.getByText("Batch #8")).toBeTruthy();
+  expect(panel.getByText("Invalid key")).toBeTruthy();
+});

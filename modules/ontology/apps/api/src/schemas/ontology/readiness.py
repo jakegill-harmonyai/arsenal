@@ -11,7 +11,9 @@ from src.schemas.ontology.catalog import SnapshotRead
 from src.schemas.ontology.contract import Resource
 from src.schemas.ontology.inputs import InputStatus
 from src.schemas.ontology.refresh import RefreshDecision
+from src.schemas.ontology.sources import SourceVersionRead
 
+Freshness = Literal["current", "expired", "unknown", "unlimited"]
 State = Literal["ready", "degraded", "stale", "unavailable"]
 
 
@@ -55,7 +57,12 @@ class SourceDelivery(BaseModel):
     checkpoint: SnapshotRead | None
     blocker: Literal["sync_failed", "missing_checkpoint", "uninstalled_source"] | None
     advanced: bool
-    freshness: Literal["current", "expired", "unknown", "unlimited"]
+    freshness: Freshness
+    definition: SourceVersionRead | None
+    table_replaced: bool
+    complete_through: datetime | None
+    coverage_age_seconds: float | None
+    coverage_freshness: Freshness
 
 
 class PipelineReadiness(Readiness):
@@ -78,6 +85,9 @@ class InputReadiness(InputStatus, Readiness):
     resource: str | None
     pipelines: list[str]
     max_source_age_seconds: int | None
+    max_coverage_age_seconds: int | None
+    expired_coverage: list[str]
+    unknown_coverage: list[str]
     expired_sources: list[str]
     unknown_sources: list[str]
 

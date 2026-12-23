@@ -4,10 +4,12 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from ontology.connectors import FileFormat, FileResource
 from ontology.model import Model, Name, Snapshot
+from src.models.ontology.batches import ChangeBatch
+from src.models.ontology.extraction import ExtractionGroup
 from src.models.ontology.model import OntologySync, OntologySyncRun
 from src.models.ontology.registry import OntologyRunStatus
 from src.schemas.ontology.catalog import SnapshotRead
@@ -46,9 +48,20 @@ class SyncWrite(BaseModel):
 class SyncRunWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     request_id: UUID
+    source_version: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
+    complete_through: AwareDatetime | None = None
+
+
+class BatchSummary(BaseModel):
+    extraction_id: UUID
+    after: str
+    through: str
+    events: int
+    applied: int | None
 
 
 class SyncRunRead(BaseModel):
+    batch: BatchSummary | None = Field(default=None, exclude_if=lambda v: v is None)
     id: int
     sync: str
     request_id: UUID
@@ -65,8 +78,17 @@ class SyncRunRead(BaseModel):
     finished_at: datetime | None
 
     @classmethod
-    def from_run(cls, run: OntologySyncRun, name: str) -> "SyncRunRead":
+    def from_run(cls, run: OntologySyncRun, name: str, batch: ChangeBatch | None = None) -> "SyncRunRead":
         return cls(
+            batch=BatchSummary(
+                extraction_id=batch.extraction_id,
+                after=str(batch.after_position),
+                through=str(batch.through_position),
+                events=batch.event_count,
+                applied=batch.applied_count,
+            )
+            if batch
+            else None,
             id=run.id,
             sync=name,
             request_id=run.request_id,
@@ -85,6 +107,8 @@ class SyncRunRead(BaseModel):
 
 
 class SyncRead(SyncWrite):
+    mode: Literal["replace", "incremental"] = "replace"
+    extraction_group: str | None = Field(default=None, exclude_if=lambda v: v is None)
     connector: str
     next_due: datetime | None
     checkpoint: SnapshotRead | None
@@ -96,15 +120,23 @@ class SyncRead(SyncWrite):
 
     @classmethod
     def from_sync(
-        cls, sync: OntologySync, run: OntologySyncRun | None = None, installed: bool = True, last_success_at: datetime | None = None
+        cls,
+        sync: OntologySync,
+        run: OntologySyncRun | None = None,
+        installed: bool = True,
+        last_success_at: datetime | None = None,
+        group: ExtractionGroup | None = None,
+        batch: ChangeBatch | None = None,
     ) -> "SyncRead":
         resource = sync.definition["resources"][sync.resource]
         return cls(
             installed=installed,
+            extraction_group=group.name if group else None,
             last_success_at=last_success_at,
             format=resource["format"] if isinstance(resource, dict) else None,
             sheet=resource.get("sheet") if isinstance(resource, dict) else None,
-            latest_run=SyncRunRead.from_run(run, sync.name) if run else None,
+            mode="incremental" if batch else "replace",
+            latest_run=SyncRunRead.from_run(run, sync.name, batch) if run else None,
             name=sync.name,
             connection=sync.connection,
             resource=sync.resource,
@@ -112,7 +144,9 @@ class SyncRead(SyncWrite):
             connector=sync.definition["connector"],
             interval_seconds=sync.interval_seconds,
             next_due=sync.next_due,
-            checkpoint=SnapshotRead.to_snapshot_read(Snapshot.model_validate(sync.checkpoint)) if sync.checkpoint else None,
+            checkpoint=SnapshotRead.to_snapshot_read(Snapshot.model_validate(sync.checkpoint))
+            if sync.checkpoint and (not group or group.ready)
+            else None,
         )
 
 

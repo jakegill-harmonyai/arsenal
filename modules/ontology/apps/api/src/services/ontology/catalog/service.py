@@ -12,7 +12,7 @@ from ontology.iceberg import fields, pin, projection, resolve, tables
 from ontology.model import Binding, DuckDB, Snapshot, Spark
 from src.lib.installation import Installation, InstallationDep
 from src.schemas.ontology.catalog import LinkType, ObjectType, PipelineDefinition, RuntimeRead, SnapshotRead, SourcePreviewRead, SourceRead
-from src.services.ontology.ingestion.inventory import managed_inputs
+from src.services.ontology.ingestion.inventory import managed_inputs, registered_sources
 
 
 class CatalogService:
@@ -90,11 +90,12 @@ class CatalogService:
         except (NoSuchTableError, ValueError, FileNotFoundError) as error:
             raise HTTPException(409, "Source snapshot unavailable") from error
 
-    def refuse_uninstalled_binding(self, binding: Binding, definition: model.PipelineDefinition) -> None:
+    def refuse_uninstalled_binding(self, binding: Binding, definition: model.PipelineDefinition, *, replay: bool = False) -> None:
         '''A saved binding must still match its installed pipeline definition and approved sources.'''
         if self.get_pipeline_definition(binding.pipeline) != definition:
             raise HTTPException(409, "The installed pipeline definition changed. Install a new version and register a new binding")
-        if set(tables(binding)) - set(self.get_sources()):
+        available = registered_sources(self.installation) if replay else set(self.get_sources())
+        if set(tables(binding)) - available:
             raise HTTPException(422, "Every source and lookup must be registered in this installation")
 
     def get_inputs(self, binding: Binding, definition: model.PipelineDefinition) -> dict[str, Snapshot]:

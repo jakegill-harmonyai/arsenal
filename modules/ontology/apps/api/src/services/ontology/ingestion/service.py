@@ -1,8 +1,7 @@
 """Register full refreshes, accept immutable files and queue idempotent sync runs."""
 
 import hashlib
-import os
-from tempfile import NamedTemporaryFile
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -14,11 +13,16 @@ from sqlalchemy.orm import Session
 from ontology.connectors import DRIVERS, FileConnection, SourceError, describe
 from src.lib.db.session import DbSession
 from src.lib.installation import Installation, InstallationDep
+from src.models.ontology.batches import ChangeBatch
+from src.models.ontology.extraction import GroupMember
 from src.models.ontology.model import OntologySync, OntologySyncRun
 from src.models.ontology.population import ConnectionProfile
 from src.models.ontology.registry import OntologyRunStatus
+from src.models.ontology.sources import SourceVersion, SyncCoverage
 from src.schemas.ontology.ingestion import ConnectionRead, ConnectorRead, ResourceRead, SyncRead, SyncRunRead, SyncWrite
 
+from .batches import has_feed
+from .delivery import attach_coverage, store_file
 from .inventory import definition, installed, sync_inventory
 
 
@@ -55,8 +59,10 @@ class IngestionService:
 
     def get_syncs(self) -> list[SyncRead]:
         return [
-            SyncRead.from_sync(sync, run, installed(self.installation, sync), last_success)
-            for sync, run, last_success in self.session.execute(sync_inventory(self.catalog))
+            SyncRead.from_sync(sync, run, installed(self.installation, sync), last_success, group, batch)
+            for sync, run, last_success, group, batch in self.session.execute(
+                sync_inventory(self.catalog).outerjoin(ChangeBatch, ChangeBatch.run_id == OntologySyncRun.id).add_columns(ChangeBatch)
+            )
         ]
 
     def append_sync(self, body: SyncWrite) -> SyncRead:
@@ -89,15 +95,28 @@ class IngestionService:
         return result
 
     def append_run(
-        self, name: str, request_id: UUID, data: bytes | bytearray | None = None, filename: str | None = None
+        self,
+        name: str,
+        request_id: UUID,
+        data: bytes | bytearray | None = None,
+        filename: str | None = None,
+        *,
+        source_version: int | None = None,
+        complete_through: datetime | None = None,
     ) -> SyncRunRead:
-        sync = self.session.scalar(select(OntologySync).where(OntologySync.catalog == self.catalog, OntologySync.name == name))
+        sync = self.session.scalar(select(OntologySync).where(OntologySync.catalog == self.catalog, OntologySync.name == name).with_for_update())
         if sync is None:
             raise HTTPException(404, "Unknown sync")
+        if has_feed(self.session, [sync.id]):
+            raise HTTPException(409, "This sync accepts ordered batches. Use a separate sync for a new baseline")
+        if self.session.get(GroupMember, sync.id):
+            raise HTTPException(409, "Submit the complete extraction group")
         if not installed(self.installation, sync):
             raise HTTPException(409, "The installed resource changed")
         if (data is not None) != isinstance(self.installation.connections[sync.connection], FileConnection):
             raise HTTPException(422, "File syncs require an upload and SQL syncs require a run request")
+        if (source_version is None) != (complete_through is None):
+            raise HTTPException(422, "Supply both source_version and complete_through")
         digest = hashlib.sha256(data).hexdigest() if data is not None else None
         # A display label only. Storage and retries are always keyed by the digest.
         label = (filename or "").replace("\\", "/").split("/")[-1].strip()
@@ -115,6 +134,7 @@ class IngestionService:
             .on_conflict_do_nothing()
             .returning(OntologySyncRun)
         )
+        created = run is not None
         if run is None:
             run = self.session.scalar(
                 select(OntologySyncRun).where(OntologySyncRun.catalog == self.catalog, OntologySyncRun.request_id == request_id)
@@ -123,33 +143,40 @@ class IngestionService:
                 raise HTTPException(409, "A refresh is already active for this sync")
             if run.sync_id != sync.id or run.digest != digest:
                 raise HTTPException(409, "Request ID already used for a different refresh")
-        elif data is not None:
-            directory = self.installation.uploads / sync.owner.hex
-            directory.mkdir(parents=True, exist_ok=True)
-            with NamedTemporaryFile(dir=directory, delete=False) as file:
-                try:
-                    file.write(data)
-                    file.flush()
-                    os.fsync(file.fileno())
-                    os.replace(file.name, directory / digest)
-                finally:
-                    if os.path.exists(file.name):
-                        os.unlink(file.name)
+            prior = self.session.execute(
+                select(SourceVersion.version, SyncCoverage.complete_through)
+                .join(SyncCoverage, SyncCoverage.definition_id == SourceVersion.id)
+                .where(SyncCoverage.sync_run_id == run.id)
+            ).one_or_none()
+            if (prior or (None, None)) != (source_version, complete_through):
+                raise HTTPException(409, "Request ID already used with different coverage")
+        elif complete_through is not None:
+            attach_coverage(self.session, sync, run.id, source_version, complete_through)
+        if created and data is not None:
+            store_file(self.installation, sync, digest, data)
         result = SyncRunRead.from_run(run, name)
         self.session.commit()
         return result
 
     def get_runs(self, sync: str | None, before: int | None, limit: int) -> list[SyncRunRead]:
-        query = select(OntologySyncRun, OntologySync.name).join(OntologySync).where(OntologySyncRun.catalog == self.catalog)
+        query = (
+            select(OntologySyncRun, OntologySync.name, ChangeBatch)
+            .join(OntologySync, OntologySync.id == OntologySyncRun.sync_id)
+            .outerjoin(ChangeBatch, ChangeBatch.run_id == OntologySyncRun.id)
+            .where(OntologySyncRun.catalog == self.catalog)
+        )
         if sync is not None:
             query = query.where(OntologySync.name == sync)
         if before is not None:
             query = query.where(OntologySyncRun.id < before)
-        return [SyncRunRead.from_run(row, name) for row, name in self.session.execute(query.order_by(OntologySyncRun.id.desc()).limit(limit))]
+        return [SyncRunRead.from_run(*row) for row in self.session.execute(query.order_by(OntologySyncRun.id.desc()).limit(limit))]
 
     def get_run(self, run_id: int) -> SyncRunRead:
         row = self.session.execute(
-            select(OntologySyncRun, OntologySync.name).join(OntologySync).where(OntologySyncRun.catalog == self.catalog, OntologySyncRun.id == run_id)
+            select(OntologySyncRun, OntologySync.name, ChangeBatch)
+            .join(OntologySync, OntologySync.id == OntologySyncRun.sync_id)
+            .outerjoin(ChangeBatch, ChangeBatch.run_id == OntologySyncRun.id)
+            .where(OntologySyncRun.catalog == self.catalog, OntologySyncRun.id == run_id)
         ).one_or_none()
         if not row:
             raise HTTPException(404, "Unknown sync run")

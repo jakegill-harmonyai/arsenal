@@ -26,7 +26,7 @@ from src.services.ontology.publication.service import PublicationService
 from src.services.ontology.refresh.policy import RefreshPolicyService
 from src.services.ontology.refresh.service import RefreshService
 
-from .pipelines import assess_pipelines, delivery_times, latest_refreshes, worst
+from .pipelines import assess_pipelines, latest_refreshes, strictest_limit, worst
 
 
 def assess_resources(installation: Installation, published: dict[tuple[str, str], PublishedResource], pipelines: dict[str, PipelineReadiness]):
@@ -58,26 +58,37 @@ def _input(
 ) -> InputReadiness:
     names = resource.pipelines if resource else []
     state = resource.state if resource and status.status == "bound" else "unavailable"
-    limit = requirement.max_source_age_seconds
     expired, unknown = set(), set()
-    if limit:
-        for pipeline in names:
-            for table, delivery in pipelines[pipeline].sources.items():
+    expired_coverage, unknown_coverage = set(), set()
+    for pipeline in names:
+        for table, delivery in pipelines[pipeline].sources.items():
+            delivery_limit = strictest_limit(requirement.max_source_age_seconds, delivery.max_age_seconds)
+            source_limit = delivery.definition.max_coverage_age_seconds if delivery.definition else None
+            coverage_limit = strictest_limit(requirement.max_coverage_age_seconds, source_limit)
+            if delivery_limit:
                 if delivery.age_seconds is None:
                     unknown.add(table)
-                elif delivery.age_seconds > limit:
+                elif delivery.age_seconds > delivery_limit:
                     expired.add(table)
-        if unknown:
-            state = "unavailable"
-        elif expired:
-            state = worst([state, "stale"])
+            if coverage_limit:
+                if delivery.coverage_age_seconds is None:
+                    unknown_coverage.add(table)
+                elif delivery.coverage_age_seconds > coverage_limit:
+                    expired_coverage.add(table)
+    if unknown or unknown_coverage:
+        state = "unavailable"
+    elif expired or expired_coverage:
+        state = worst([state, "stale"])
     return InputReadiness(
         **status.model_dump(),
         state=state,
         required=requirement.required,
         resource=name,
         pipelines=names,
-        max_source_age_seconds=limit,
+        max_source_age_seconds=requirement.max_source_age_seconds,
+        max_coverage_age_seconds=requirement.max_coverage_age_seconds,
+        expired_coverage=sorted(expired_coverage),
+        unknown_coverage=sorted(unknown_coverage),
         expired_sources=sorted(expired),
         unknown_sources=sorted(unknown),
     )
@@ -142,9 +153,8 @@ class ReadinessService:
         runs = {run.binding.pipeline: run for run in publications.get_current_runs()}
         attempts = latest_refreshes(session, installation.name)
         sources = planner.sources()
-        times = delivery_times(session, installation.name, runs, sources)
         policies = RefreshPolicyService(session, planner).assess(now, runs, sources)
-        pipelines = assess_pipelines(installation, now, runs, attempts, sources, times, policies)
+        pipelines = assess_pipelines(session, installation, now, runs, attempts, sources, policies)
         datasets = publications.describe_runs(list(runs.values()))
         published = {(item.kind, item.name): item for item in contracts.describe(datasets)}
         resources = assess_resources(installation, published, pipelines)

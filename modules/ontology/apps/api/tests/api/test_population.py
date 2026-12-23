@@ -925,3 +925,19 @@ def test_compare_missing_live_snapshot_returns_conflict(client, installation):
     unavailable = client.post(path + "/compare", json=request)
     assert unavailable.status_code == 409 and "snapshots" in unavailable.text
     assert ok(client.get(path))["state"] == "draft" and ok(client.get(endpoint)) == saved
+
+
+def test_changeover_requires_coverage_of_the_candidate_snapshot(client):
+    _, _, endpoint, _, saved = _live_lots(client)
+    body = {key: saved[key] for key in ("revision", "resources", "requirements", "bindings")}
+    capability = body["requirements"]["capabilities"][0]
+    capability["version"] = body["bindings"][0]["version"] = 2
+    capability["inputs"][0]["max_coverage_age_seconds"] = 3600
+    ok(client.put(endpoint, json=body))
+    _feed(client, "sap", "Replacement")
+    draft = change(client, mapping(bind(client, "lots@1", "raw.sap")))
+    queue(client, draft)
+    review = ok(client.post(draft + "/validate"))
+    assert review["review_token"] is None
+    assert any("coverage unavailable or expired for raw.sap" in issue for issue in review["issues"])
+    assert ok(client.get(URL))["label"] == "Original"

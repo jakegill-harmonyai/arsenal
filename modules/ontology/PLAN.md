@@ -18,7 +18,7 @@ The current runtime reads mapped Iceberg sources. A future dataset may combine p
 
 ## Management API for data population
 
-The [population guide](docs/ontology-population.md) covers the implemented HTTP workflow from approved files, SQL relations and Iceberg tables to queryable objects and links. The spoke stores pipeline versions, property assignments and reviewed publication selections. Managed versions retain a typed plan. The deployment supplies execution profiles and the worker renders the plan for the selected adapter. Keep SDK generation and MCP integration deferred. The [readiness report](docs/readiness.md) evaluates delivery age and application requirements. The first part of stage 2 adds [Value Types](docs/value-types.md), explicit unit normalization and checks on every candidate and refresh. Later work includes source ownership, timestamp semantics, consistent export groups and late corrections.
+The [population guide](docs/ontology-population.md) covers the implemented HTTP workflow from approved files, SQL relations and Iceberg tables to queryable objects and links. The spoke stores pipeline versions, property assignments and reviewed publication selections. Managed versions retain a typed plan. The deployment supplies execution profiles and the worker renders the plan for the selected adapter. Keep SDK generation and MCP integration deferred. The [readiness report](docs/readiness.md) evaluates delivery age and application requirements. Stage 2 adds [Value Types](docs/value-types.md), explicit unit normalization and checks on every candidate and refresh. The [source management API](docs/source-semantics.md) records source ownership, timestamp roles and completeness through a declared cutoff. Consistent export groups and late corrections are the next ingestion work.
 
 ## Delivery status
 
@@ -28,9 +28,9 @@ The [population guide](docs/ontology-population.md) covers the implemented HTTP 
 | [Value Types](docs/value-types.md) | Immutable scalar definitions, property and interface references, constraints, canonical units and application checks | Qualify conversions on deployed adapters and benchmark constraint scans on large outputs |
 | `PipelineDefinition` | Versioned trusted definitions, typed HTTP drafts, immutable plans and lookup bindings | Verify additional typed operations on deployed adapters |
 | Mapping review | Revision-checked drafts, explicit property assignments, [object value comparisons](docs/ontology-population.md#compare-object-values) and [live changeover](docs/ontology-population.md#change-a-live-mapping) with compatible Contracts and schedules | Coordinate breaking changes across application versions |
-| Source data | Iceberg catalogs, HTTP registration, [SQL and file syncs](docs/connectors.md) and snapshot pinning | Verify incremental changes, deletions and consistent export groups |
+| Source data | Iceberg catalogs, HTTP registration, [SQL and file syncs](docs/connectors.md), versioned source definitions, [coordinated extracts and ordered change batches](docs/consistent-ingestion.md), retained corrections and tombstones | Benchmark large feeds and qualify additional pipeline shapes |
 | [Refresh planning](docs/refresh-planning.md) | Preview impact, select a verified binding and run on-change or fixed-interval policies with pinned dependencies and decision history | Exercise recovery with multiple downstream products |
-| [Readiness](docs/readiness.md) | Per-publication delivery ages, refresh attempts, source failures, dependency impact and per-input freshness limits | Add source ownership, timestamp semantics and event-time guarantees |
+| [Readiness](docs/readiness.md) | Separate delivery and business coverage ages, per-input limits, source ownership and impact checks during mapping review | Verify shared cutoffs across related source exports |
 | API and recovery | FastAPI, PostgreSQL bindings, idempotent queue, lease renewal, bounded local retries, cancellation, replay and publication | Remote job reconciliation, schema migrations and failure telemetry |
 | Serving | Published dataset discovery, pinned filters and grouping, chart batches, bounded Arrow extracts, object navigation and the [Python SDK](apps/sdk/README.md) | Product integration, identity migrations, multi-output activation, drill-down and measured serving indexes |
 | Runtimes | DuckDB and Spark Connect using an installed inventory | Signed Shipyard inventory, resource quotas and multi-node object storage benchmark |
@@ -41,7 +41,7 @@ The sections below describe the target behavior for each area. The [batch pipeli
 
 ## Delivery sequence and acceptance
 
-Each stage has a testable outcome. Stage 1 and the delivery-age assessment in stage 2 are implemented. The [mapping workflow](../../docs/research/ontology-ui.md) describes the engineer's experience.
+Each stage has a testable outcome. Stages 1 and 2 have working HTTP workflows. [Stage 3](docs/consistent-ingestion.md) supports coordinated full extracts, independent producer change feeds, selective refresh of eligible typed plans and comparison against full replay. Stage 4 starts with measuring the cost of source comparisons and serving larger workloads. The [mapping workflow](../../docs/research/ontology-ui.md) describes the engineer's experience.
 
 | Stage | Deliverable and dependency | Decision to advance |
 | --- | --- | --- |

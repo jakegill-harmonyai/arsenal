@@ -26,6 +26,10 @@ Drain pending runs, stop old writers and back up PostgreSQL and Iceberg before u
 
 Use [Value Types](docs/value-types.md) to define reusable property semantics, enforce constraints and normalize units through typed pipelines. The example follows a lot weight from grams in an ERP export to kilograms in a published object.
 
+Use [source definitions](docs/source-semantics.md) to record ownership, natural keys, time roles and the business cutoff confirmed for a specific raw snapshot. Use [extraction groups](docs/consistent-ingestion.md#management-api) to publish related raw checkpoints together and trace a report back to the SQL snapshot or file export that supplied it.
+
+For high-frequency changes, use the [producer API](docs/consistent-ingestion.md#producer-api) to submit ordered updates and deletions after an initial full delivery.
+
 The [population guide](docs/ontology-population.md) walks through registering a new file or an approved SQL relation, finalizing a typed pipeline, binding columns and publishing a reviewed result to a logical object. [HTTP integration tests](apps/api/tests/api/test_population.py) exercise the workflow with an initially empty model and pipeline catalog. Use the same API for standalone reports and relationship outputs.
 
 The customer model lives in PostgreSQL. `ONTOLOGY_REGISTRY` still supplies approved tables, connections, pipeline files and runtimes. On the first API start for a catalog, its optional `types` and `links` seed one revision. Later starts ignore those sections. Keep the operator inventory and trusted pipeline files available to both processes. Back up the database before upgrading. Start the new API before the new worker. Earlier runs have a null `ontology_revision` because their definitions cannot be proven retroactively.

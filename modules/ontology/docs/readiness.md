@@ -16,7 +16,7 @@ The response uses one read-only PostgreSQL snapshot, one `checked_at` time and t
 | --- | --- | --- |
 | `ready` | Yes | Required selections are present and the recorded evidence satisfies the configured limits. |
 | `degraded` | Yes | The publication still qualifies. A delivery or refresh needs attention, new data awaits publication, or an optional input is absent or unusable. |
-| `stale` | No | A delivery used by the publication exceeds a limit, or the publication pins an earlier endpoint. |
+| `stale` | No | A delivery or its business coverage exceeds a limit, or the publication pins an earlier endpoint. |
 | `unavailable` | No | A required publication or compatible binding is missing, or the service cannot verify a required age. |
 
 `usable` is an assessment. Existing product reads and the compatibility check at `GET /applications/{application_id}/ontology/inputs` retain their behavior. The report neither revokes access nor changes a publication.
@@ -43,14 +43,22 @@ An application can require a tighter bound on any named input. For example, the 
 }
 ```
 
-Save the requirements and bindings through the [Contract API](../README.md#named-application-inputs). Changing an existing requirement needs a new capability version. Omitting this limit keeps the pipeline assessment. Each application can specify its own limit for the same resource. The report lists `expired_sources` and `unknown_sources` for the input's limit.
+Save the requirements and bindings through the [Contract API](../README.md#named-application-inputs). Changing an existing requirement needs a new capability version. Omitting this limit keeps the pipeline assessment. Each application can specify its own limit for the same resource. The report lists `expired_sources` and `unknown_sources` for the tightest applicable delivery limit.
 
 Age starts when a sync succeeds. It measures delivery time. Business events in a newly delivered file can be older. Static Iceberg inputs have no sync timestamp, so their age is unknown. Recomputing a report from the same pins preserves their ages.
+
+## Check business coverage
+
+[Source definitions](source-semantics.md) give each published source its owner, timestamp roles and optional limits. Compare `freshness` with `coverage_freshness`. The second uses `complete_through` and `coverage_age_seconds` on the exact snapshot and definition version captured by the run. A re-created table with the same name sets `table_replaced` and requires a new definition.
+
+The input's optional `max_coverage_age_seconds` applies independently of `max_source_age_seconds`. Check `expired_coverage` and `unknown_coverage` for tables that fail the tighter of the source and application limits. A missing required cutoff makes that input unavailable. An expired cutoff makes it stale. A missing optional input can degrade the capability while its other inputs remain usable. Existing inputs without limits still work.
 
 ## Recover from an incident
 
 | Evidence | Next step |
 | --- | --- |
+| Required business coverage unknown | Ask the producer for the matching snapshot declaration. Submit a new run after the declaration is recorded. |
+| Expired coverage | Obtain a new extraction and its producer-confirmed cutoff. A more recent delivery alone cannot prove business completeness. |
 | `sync_failed` or `missing_checkpoint` | Inspect `GET /ontology/sync-runs/{last_completed_sync_run_id}` when present. Correct the file or connection, then submit a new [delivery](connectors.md). |
 | `uninstalled_source` | Restore the registered connection and resource, or review a replacement mapping. |
 | `expired` with no newer checkpoint | Obtain a new source delivery. Rerunning the same inputs cannot restore freshness. |

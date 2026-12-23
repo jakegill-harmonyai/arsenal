@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DiscoverRelationsData, DiscoverRelationsErrors, DiscoverRelationsResponses, GetApplicationLinksData, GetApplicationLinksErrors, GetApplicationLinksResponses, GetApplicationObjectData, GetApplicationObjectErrors, GetApplicationObjectResponses, GetApplicationRelationshipData, GetApplicationRelationshipErrors, GetApplicationRelationshipResponses, GetBindingData, GetBindingErrors, GetBindingPreviewData, GetBindingPreviewErrors, GetBindingPreviewResponses, GetBindingResponses, GetBindingsData, GetBindingsErrors, GetBindingsResponses, GetConnectionResourcesData, GetConnectionResourcesErrors, GetConnectionResourcesResponses, GetConnectionsData, GetConnectionsResponses, GetConnectorsData, GetConnectorsResponses, GetContractData, GetContractErrors, GetContractResourcesData, GetContractResourcesResponses, GetContractResponses, GetContractsData, GetContractsResponses, GetDatasetsData, GetDatasetsResponses, GetDraftData, GetDraftErrors, GetDraftResponses, GetInputLinksData, GetInputLinksErrors, GetInputLinksResponses, GetInputObjectData, GetInputObjectErrors, GetInputObjectResponses, GetLinkedObjectsData, GetLinkedObjectsErrors, GetLinkedObjectsResponses, GetLinkTypesData, GetLinkTypesResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetObjectTypesData, GetObjectTypesResponses, GetOntologyChangeData, GetOntologyChangeErrors, GetOntologyChangeResponses, GetOntologyChangesData, GetOntologyChangesErrors, GetOntologyChangesResponses, GetOntologyModelData, GetOntologyModelResponses, GetOntologyReadinessData, GetOntologyReadinessResponses, GetOntologyRevisionData, GetOntologyRevisionErrors, GetOntologyRevisionResponses, GetOntologyRevisionsData, GetOntologyRevisionsErrors, GetOntologyRevisionsResponses, GetPipelineDraftData, GetPipelineDraftErrors, GetPipelineDraftResponses, GetPipelineDraftsData, GetPipelineDraftsErrors, GetPipelineDraftsResponses, GetPipelinesData, GetPipelinesResponses, GetPublicationData, GetPublicationErrors, GetPublicationResponses, GetRefreshDecisionsData, GetRefreshDecisionsErrors, GetRefreshDecisionsResponses, GetRefreshPoliciesData, GetRefreshPoliciesResponses, GetRelatedObjectData, GetRelatedObjectErrors, GetRelatedObjectResponses, GetRunData, GetRunErrors, GetRunResponses, GetRunRowsData, GetRunRowsErrors, GetRunRowsResponses, GetRunsData, GetRunsErrors, GetRunsResponses, GetRuntimesData, GetRuntimesResponses, GetSourceData, GetSourceErrors, GetSourceResponses, GetSourcesData, GetSourcesResponses, GetSyncRunData, GetSyncRunErrors, GetSyncRunResponses, GetSyncRunsData, GetSyncRunsErrors, GetSyncRunsResponses, GetSyncsData, GetSyncsResponses, InspectPipelineData, InspectPipelineErrors, InspectPipelineResponses, ListApplicationDatasetsData, ListApplicationDatasetsErrors, ListApplicationDatasetsResponses, ListApplicationInputsData, ListApplicationInputsErrors, ListApplicationInputsResponses, ListApplicationLinkTypesData, ListApplicationLinkTypesErrors, ListApplicationLinkTypesResponses, ListApplicationObjectTypesData, ListApplicationObjectTypesErrors, ListApplicationObjectTypesResponses, ListManagedConnectionsData, ListManagedConnectionsResponses, ListProfilesData, ListProfilesResponses } from './types.gen';
+import type { DiscoverRelationsData, DiscoverRelationsErrors, DiscoverRelationsResponses, GetApplicationLinksData, GetApplicationLinksErrors, GetApplicationLinksResponses, GetApplicationObjectData, GetApplicationObjectErrors, GetApplicationObjectResponses, GetApplicationRelationshipData, GetApplicationRelationshipErrors, GetApplicationRelationshipResponses, GetBatchesData, GetBatchesErrors, GetBatchesResponses, GetBindingData, GetBindingErrors, GetBindingPreviewData, GetBindingPreviewErrors, GetBindingPreviewResponses, GetBindingResponses, GetBindingsData, GetBindingsErrors, GetBindingsResponses, GetConnectionResourcesData, GetConnectionResourcesErrors, GetConnectionResourcesResponses, GetConnectionsData, GetConnectionsResponses, GetConnectorsData, GetConnectorsResponses, GetContractData, GetContractErrors, GetContractResourcesData, GetContractResourcesResponses, GetContractResponses, GetContractsData, GetContractsResponses, GetDatasetsData, GetDatasetsResponses, GetDraftData, GetDraftErrors, GetDraftResponses, GetExtractionData, GetExtractionErrors, GetExtractionGroupsData, GetExtractionGroupsResponses, GetExtractionResponses, GetExtractionsData, GetExtractionsErrors, GetExtractionsResponses, GetInputLinksData, GetInputLinksErrors, GetInputLinksResponses, GetInputObjectData, GetInputObjectErrors, GetInputObjectResponses, GetLinkedObjectsData, GetLinkedObjectsErrors, GetLinkedObjectsResponses, GetLinkTypesData, GetLinkTypesResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetObjectTypesData, GetObjectTypesResponses, GetOntologyChangeData, GetOntologyChangeErrors, GetOntologyChangeResponses, GetOntologyChangesData, GetOntologyChangesErrors, GetOntologyChangesResponses, GetOntologyModelData, GetOntologyModelResponses, GetOntologyReadinessData, GetOntologyReadinessResponses, GetOntologyRevisionData, GetOntologyRevisionErrors, GetOntologyRevisionResponses, GetOntologyRevisionsData, GetOntologyRevisionsErrors, GetOntologyRevisionsResponses, GetPipelineDraftData, GetPipelineDraftErrors, GetPipelineDraftResponses, GetPipelineDraftsData, GetPipelineDraftsErrors, GetPipelineDraftsResponses, GetPipelinesData, GetPipelinesResponses, GetPublicationData, GetPublicationErrors, GetPublicationResponses, GetRefreshDecisionsData, GetRefreshDecisionsErrors, GetRefreshDecisionsResponses, GetRefreshPoliciesData, GetRefreshPoliciesResponses, GetRelatedObjectData, GetRelatedObjectErrors, GetRelatedObjectResponses, GetRunData, GetRunErrors, GetRunResponses, GetRunRowsData, GetRunRowsErrors, GetRunRowsResponses, GetRunsData, GetRunsErrors, GetRunsResponses, GetRuntimesData, GetRuntimesResponses, GetSourceCoverageData, GetSourceCoverageErrors, GetSourceCoverageResponses, GetSourceData, GetSourceDefinitionData, GetSourceDefinitionErrors, GetSourceDefinitionResponses, GetSourceErrors, GetSourceResponses, GetSourcesData, GetSourcesResponses, GetSyncRunData, GetSyncRunErrors, GetSyncRunResponses, GetSyncRunsData, GetSyncRunsErrors, GetSyncRunsResponses, GetSyncsData, GetSyncsResponses, InspectPipelineData, InspectPipelineErrors, InspectPipelineResponses, ListApplicationDatasetsData, ListApplicationDatasetsErrors, ListApplicationDatasetsResponses, ListApplicationInputsData, ListApplicationInputsErrors, ListApplicationInputsResponses, ListApplicationLinkTypesData, ListApplicationLinkTypesErrors, ListApplicationLinkTypesResponses, ListApplicationObjectTypesData, ListApplicationObjectTypesErrors, ListApplicationObjectTypesResponses, ListManagedConnectionsData, ListManagedConnectionsResponses, ListProfilesData, ListProfilesResponses, ListSourceDefinitionsData, ListSourceDefinitionsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -39,6 +39,13 @@ export const getConnectionResources = <ThrowOnError extends boolean = false>(opt
 export const getSyncs = <ThrowOnError extends boolean = false>(options?: Options<GetSyncsData, ThrowOnError>): RequestResult<GetSyncsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetSyncsResponses, unknown, ThrowOnError>({ url: '/ontology/syncs', ...options });
 
 /**
+ * Get Batches
+ *
+ * Read the committed cursor independently of queued and failed deliveries.
+ */
+export const getBatches = <ThrowOnError extends boolean = false>(options: Options<GetBatchesData, ThrowOnError>): RequestResult<GetBatchesResponses, GetBatchesErrors, ThrowOnError> => (options.client ?? client).get<GetBatchesResponses, GetBatchesErrors, ThrowOnError>({ url: '/ontology/syncs/{name}/batches', ...options });
+
+/**
  * Get Sync Runs
  */
 export const getSyncRuns = <ThrowOnError extends boolean = false>(options?: Options<GetSyncRunsData, ThrowOnError>): RequestResult<GetSyncRunsResponses, GetSyncRunsErrors, ThrowOnError> => (options?.client ?? client).get<GetSyncRunsResponses, GetSyncRunsErrors, ThrowOnError>({ url: '/ontology/sync-runs', ...options });
@@ -47,6 +54,21 @@ export const getSyncRuns = <ThrowOnError extends boolean = false>(options?: Opti
  * Get Sync Run
  */
 export const getSyncRun = <ThrowOnError extends boolean = false>(options: Options<GetSyncRunData, ThrowOnError>): RequestResult<GetSyncRunResponses, GetSyncRunErrors, ThrowOnError> => (options.client ?? client).get<GetSyncRunResponses, GetSyncRunErrors, ThrowOnError>({ url: '/ontology/sync-runs/{run_id}', ...options });
+
+/**
+ * Get Extraction Groups
+ */
+export const getExtractionGroups = <ThrowOnError extends boolean = false>(options?: Options<GetExtractionGroupsData, ThrowOnError>): RequestResult<GetExtractionGroupsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetExtractionGroupsResponses, unknown, ThrowOnError>({ url: '/ontology/extraction-groups', ...options });
+
+/**
+ * Get Extractions
+ */
+export const getExtractions = <ThrowOnError extends boolean = false>(options: Options<GetExtractionsData, ThrowOnError>): RequestResult<GetExtractionsResponses, GetExtractionsErrors, ThrowOnError> => (options.client ?? client).get<GetExtractionsResponses, GetExtractionsErrors, ThrowOnError>({ url: '/ontology/extraction-groups/{name}/extractions', ...options });
+
+/**
+ * Get Extraction
+ */
+export const getExtraction = <ThrowOnError extends boolean = false>(options: Options<GetExtractionData, ThrowOnError>): RequestResult<GetExtractionResponses, GetExtractionErrors, ThrowOnError> => (options.client ?? client).get<GetExtractionResponses, GetExtractionErrors, ThrowOnError>({ url: '/ontology/extractions/{extraction_id}', ...options });
 
 /**
  * Get Pipeline Drafts
@@ -77,6 +99,21 @@ export const discoverRelations = <ThrowOnError extends boolean = false>(options:
  * List Managed Connections
  */
 export const listManagedConnections = <ThrowOnError extends boolean = false>(options?: Options<ListManagedConnectionsData, ThrowOnError>): RequestResult<ListManagedConnectionsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListManagedConnectionsResponses, unknown, ThrowOnError>({ url: '/ontology/management/connections', ...options });
+
+/**
+ * List Source Definitions
+ */
+export const listSourceDefinitions = <ThrowOnError extends boolean = false>(options?: Options<ListSourceDefinitionsData, ThrowOnError>): RequestResult<ListSourceDefinitionsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListSourceDefinitionsResponses, unknown, ThrowOnError>({ url: '/ontology/management/sources', ...options });
+
+/**
+ * Get Source Definition
+ */
+export const getSourceDefinition = <ThrowOnError extends boolean = false>(options: Options<GetSourceDefinitionData, ThrowOnError>): RequestResult<GetSourceDefinitionResponses, GetSourceDefinitionErrors, ThrowOnError> => (options.client ?? client).get<GetSourceDefinitionResponses, GetSourceDefinitionErrors, ThrowOnError>({ url: '/ontology/management/sources/{table}', ...options });
+
+/**
+ * Get Source Coverage
+ */
+export const getSourceCoverage = <ThrowOnError extends boolean = false>(options: Options<GetSourceCoverageData, ThrowOnError>): RequestResult<GetSourceCoverageResponses, GetSourceCoverageErrors, ThrowOnError> => (options.client ?? client).get<GetSourceCoverageResponses, GetSourceCoverageErrors, ThrowOnError>({ url: '/ontology/management/sources/{table}/coverage', ...options });
 
 /**
  * Get Ontology Readiness

@@ -10,6 +10,7 @@ from ontology.model import Name, Snapshot
 from src.models.ontology.model import OntologyRun
 from src.models.ontology.registry import OntologyRunKind, OntologyRunStatus
 from src.schemas.ontology.catalog import SnapshotRead
+from src.schemas.ontology.sources import PinnedSource
 
 
 class RunWrite(BaseModel):
@@ -44,18 +45,41 @@ class RunRead(BaseModel):
     finished_at: datetime | None
 
 
+class IncrementalRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    base_run_id: int
+    affected_keys: int
+
+
+class BatchPin(BaseModel):
+    batch_id: UUID
+    extraction_id: UUID
+    through: int
+
+
 class RunDetailRead(RunRead):
+    incremental: IncrementalRead | None = Field(default=None, exclude_if=lambda value: value is None)
+    batches: dict[str, BatchPin] = Field(default_factory=dict, exclude_if=lambda values: not values)
     inputs: dict[str, SnapshotRead]
+    extractions: dict[str, int] = Field(default_factory=dict, exclude_if=lambda values: not values)
+    source_semantics: dict[str, PinnedSource] = Field(default_factory=dict, exclude_if=lambda values: not values)
     output: SnapshotRead | None
     engine: str
     pipeline: str
 
     @classmethod
-    def to_run_detail_read(cls, run: OntologyRun) -> "RunDetailRead":
+    def to_run_detail_read(
+        cls, run: OntologyRun, sources: dict[str, PinnedSource], extractions: dict[str, int],
+        batches: dict[str, BatchPin], incremental: IncrementalRead | None,
+    ) -> "RunDetailRead":
         '''Each result identifies the pipeline, engine and source snapshots.'''
         return cls(
             **RunRead.model_validate(run).model_dump(),
             pipeline=run.binding.pipeline,
+            source_semantics=sources,
+            extractions=extractions,
+            batches=batches,
+            incremental=incremental,
             engine=run.runtime_config["engine"],
             inputs={name: SnapshotRead.to_snapshot_read(Snapshot.model_validate(value)) for name, value in run.inputs.items()},
             output=SnapshotRead.to_snapshot_read(Snapshot.model_validate(run.output)) if run.output else None,

@@ -1,6 +1,7 @@
 '''Validate source records before running the product's aggregation query.'''
 
 from .engines import Engine
+from .incremental import PriorResult, recompute
 from .model import QueryPlan, Relation, Run, Source
 from .relational import render
 
@@ -48,7 +49,7 @@ class Mapping:
         if duplicate:
             raise ValueError(f"{name} key {duplicate}: duplicate key or ambiguous lookup")
 
-    def execute(self, run: Run, columns: dict[str, list[str]], target: str) -> None:
+    def execute(self, run: Run, columns: dict[str, list[str]], target: str, prior: PriorResult | None = None) -> int | None:
         '''Check parent references and distinguish missing optional inputs from empty ones.'''
         for i, (table, names) in enumerate(columns.items()):
             self.raw[table] = f"_raw{i}"
@@ -91,8 +92,25 @@ class Mapping:
                 if orphan:
                     raise ValueError(f"{name} key {orphan}: missing parent in {parent}")
 
-        query = run.pipeline.query
-        if isinstance(query, QueryPlan):
-            query = render(query, inputs, self.engine.dialect)
-        self.engine.view("_result", query)
+        affected = None
+        if prior:
+            old = Mapping(self.engine)
+            for i, (table, names) in enumerate(columns.items()):
+                if prior.inputs[table] == run.inputs[table]:
+                    old.raw[table] = self.raw[table]
+                else:
+                    old.raw[table] = f"_prior_raw{i}"
+                    self.engine.scan(old.raw[table], prior.inputs[table], names)
+            aliases = {name: name for name in inputs}
+            for i, (name, source) in enumerate(run.binding.sources.items()):
+                aliases[name] = f"_prior_input{i}"
+                fields = ", ".join(map(self.q, inputs[name].fields))
+                self.engine.view(aliases[name], f"SELECT {fields} FROM ({old.select(source)}) prior_data")
+            affected = recompute(self.engine, run, prior, aliases)
+        else:
+            query = run.pipeline.query
+            if isinstance(query, QueryPlan):
+                query = render(query, inputs, self.engine.dialect)
+            self.engine.view("_result", query)
         self.engine.write("_result", target)
+        return affected
