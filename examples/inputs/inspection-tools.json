@@ -1,0 +1,46 @@
+{
+  "capabilities": [
+    {
+      "name": "inspect",
+      "version": 2,
+      "title": "Inspection tools",
+      "inputs": [
+        {
+          "name": "subject",
+          "interface": "Inspectable@1",
+          "kind": "object",
+          "fields": {
+            "ref": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "name": "tool",
+          "interface": "Gauge@1",
+          "kind": "object",
+          "fields": {
+            "ref": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": false
+        },
+        {
+          "name": "tools",
+          "kind": "link",
+          "source": "subject",
+          "target": "tool",
+          "cardinality": "many_to_many",
+          "required": false
+        }
+      ]
+    }
+  ]
+}
