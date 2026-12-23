@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page.title }} · {{ workspace.name }}</title>
+  <link rel="icon" href="data:,">
+  <script type="importmap">{{ {"imports": host.imports} | tojson }}</script>
+  {% for url in host.styles %}<link rel="preload" as="style" href="{{ url }}">{% endfor %}
+  {% if host.documentStyle %}<link rel="stylesheet" href="{{ host.documentStyle }}">{% endif %}
+  {% for url in page.styles %}<link rel="stylesheet" data-product-style href="{{ url }}">
+  {% endfor %}{% for url in host.preloads + preloads %}<link rel="modulepreload" href="{{ url }}" crossorigin>
+  {% endfor %}<script type="application/json" id="workspace">{{ workspace | tojson }}</script>
+  <script type="module" src="{{ host.entry }}"></script>
+</head>
+<body>
+  <div id="shell">
+    <template shadowrootmode="open">
+      {% for url in host.styles %}<link rel="stylesheet" href="{{ url }}">{% endfor %}
+      <div id="chrome"></div>
+    </template>
+  </div>
+  <noscript>Enable JavaScript to open this workspace.</noscript>
+</body>
+</html>

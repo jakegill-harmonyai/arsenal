@@ -1,0 +1,6 @@
+/* The document supplies the font face and viewport. Each UI owns its theme. */
+@import "@fontsource-variable/geist";
+
+body {
+	margin: 0;
+}

@@ -1,0 +1,21 @@
+{
+	"revision": "local-1",
+	"name": "Field operations",
+	"home": "/assets",
+	"products": [
+		{
+			"id": "assets",
+			"version": "1.0.0",
+			"basePath": "/assets",
+			"group": "Equipment",
+			"navigation": [{ "route": "inventory", "label": "Asset register", "icon": "Boxes" }]
+		},
+		{
+			"id": "inspections",
+			"version": "1.0.0",
+			"basePath": "/inspections",
+			"group": "Maintenance",
+			"navigation": [{ "route": "history", "label": "Inspections", "icon": "ClipboardCheck" }]
+		}
+	]
+}
