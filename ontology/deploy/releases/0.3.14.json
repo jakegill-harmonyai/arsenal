@@ -1,0 +1,61 @@
+[
+  {
+    "product": "ontology-api",
+    "version": "0.3.14",
+    "chart": {
+      "repository": "charts/app",
+      "tag": "0.3.0",
+      "digest": "sha256:9f4475ca1f91ebc93ceba2a7d9e72c3d417e7c264d02d36318dcf395ddf8c88f"
+    },
+    "images": [
+      {
+        "repository": "products/ontology-api",
+        "tag": "0.3.14",
+        "digest": "sha256:b5404376aa4cf1b6808d11bfe818d825338a35e3abf0997a1f2cb794a3b94153"
+      }
+    ],
+    "requires": {
+      "postgres": ">= 18, < 19"
+    }
+  },
+  {
+    "product": "ontology-web",
+    "version": "0.3.14",
+    "chart": {
+      "repository": "charts/app",
+      "tag": "0.3.0",
+      "digest": "sha256:9f4475ca1f91ebc93ceba2a7d9e72c3d417e7c264d02d36318dcf395ddf8c88f"
+    },
+    "images": [
+      {
+        "repository": "products/ontology-web",
+        "tag": "0.3.14",
+        "digest": "sha256:e719a21ae1087a192f1bfff7f46ec929c79a78f53250f8669eb543e15ef6c07f"
+      }
+    ],
+    "requires": {
+      "ontology-api": ">= 0.3.14, < 0.4.0",
+      "ontology-worker": ">= 0.3.14, < 0.4.0"
+    }
+  },
+  {
+    "product": "ontology-worker",
+    "version": "0.3.14",
+    "chart": {
+      "repository": "charts/ontology-worker",
+      "tag": "0.1.1",
+      "digest": "sha256:2fdd0ba9811ca20dd1091fc22cd33e784f0d52be047549d85918e780b234ed12"
+    },
+    "images": [
+      {
+        "repository": "products/ontology-api",
+        "tag": "0.3.14",
+        "digest": "sha256:b5404376aa4cf1b6808d11bfe818d825338a35e3abf0997a1f2cb794a3b94153"
+      }
+    ],
+    "requires": {
+      "ontology-api": "= 0.3.14",
+      "postgres": ">= 18, < 19"
+    }
+  }
+]

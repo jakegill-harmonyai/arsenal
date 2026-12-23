@@ -1,0 +1,47 @@
+spoke: SPOKE_ID
+workloads:
+  - name: ontology-db
+    product: postgres
+    version: "18.7-1"
+    values:
+      storage: 2Gi
+  - name: ontology-api
+    product: ontology-api
+    version: "0.3.15"
+    dependsOn: [ontology-db]
+    values:
+      port: 8000
+      healthPath: /health
+      runAsUser: 10001
+      runAsGroup: 10001
+      storage: {size: 5Gi, mountPath: /data}
+      env:
+        DATABASE_URL: "postgresql://"
+        ONTOLOGY_HOME: /data
+      secretEnv:
+        PGHOST: {secret: ontology-db, key: host}
+        PGPORT: {secret: ontology-db, key: port}
+        PGUSER: {secret: ontology-db, key: user}
+        PGPASSWORD: {secret: ontology-db, key: password}
+        PGDATABASE: {secret: ontology-db, key: dbname}
+      resources:
+        requests: {cpu: 250m, memory: 512Mi}
+        limits: {cpu: "2", memory: 2Gi}
+  - name: ontology-worker
+    product: ontology-worker
+    version: "0.3.15"
+    dependsOn: [ontology-api, ontology-db]
+    values:
+      api: ontology-api
+      databaseSecret: ontology-db
+  - name: ontology-web
+    product: ontology-web
+    version: "0.3.14"
+    dependsOn: [ontology-api, ontology-worker]
+    values:
+      port: 8080
+      healthPath: /health
+      runAsUser: 101
+      runAsGroup: 101
+      env:
+        API_ORIGIN: http://ontology-api:8000

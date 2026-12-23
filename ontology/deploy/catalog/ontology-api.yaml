@@ -1,0 +1,64 @@
+name: ontology-api
+description: Versioned pipeline definitions, mappings and Iceberg publications
+chart: app
+versions:
+  - version: "0.1.0"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-api:0.1.0@sha256:1c31034e1719cc94a2532ad26792593f163311ee6c654106a0a1f8d08bdb76c4
+    requires:
+      postgres: ">= 18, < 19"
+  - version: "0.1.2"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-api:0.1.2@sha256:b187d8a70987e799500713868fa67e1660a40734da1a8824da5604ae2c5f98c7
+    requires:
+      postgres: ">= 18, < 19"
+  - version: "0.3.0"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-api:0.3.0@sha256:1e7ed2d491d3e75e08b74ae893d082d8b7ce5c318f1f1379eabfb3cc6b181c14
+    requires:
+      postgres: ">= 18, < 19"
+  - version: "0.3.5"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-api:0.3.5@sha256:ce2bd264673bb1472d04b02eaa0e583e694e989e64df44dacd1285d10e622b27
+    requires:
+      postgres: ">= 18, < 19"
+  - version: "0.3.6"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-api:0.3.6@sha256:71d5dece3382441b0f1d44f913a947c629a4ab7b581f6852eb76337508f164c5
+    requires:
+      postgres: ">= 18, < 19"
+  - version: "0.3.11"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-api:0.3.11@sha256:404a35cf9d5f06e8ed828d5b274691f37c7c646ab3a77dc6bb99458e0983d47e
+    requires:
+      postgres: ">= 18, < 19"
+  - version: "0.3.12"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-api:0.3.12@sha256:667d5229a20ade5d1e7a95fa013015297384e5a45af7789ab8a7e9afb1262620
+    requires:
+      postgres: ">= 18, < 19"
+  - version: "0.3.13"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-api:0.3.13@sha256:6b2d3e0d0774b14283ac916a8d74e9d2d01e5d1d346cc19fdf1c3ab567e4a669
+    requires:
+      postgres: ">= 18, < 19"
+  - version: "0.3.14"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-api:0.3.14@sha256:b5404376aa4cf1b6808d11bfe818d825338a35e3abf0997a1f2cb794a3b94153
+    requires:
+      postgres: ">= 18, < 19"
+  - version: "0.3.15"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-api:0.3.15@sha256:a47cea5dfddcd795780d0b4e417eb14f40538866cee65a2e611afeb401462226
+    requires:
+      postgres: ">= 18, < 19"

@@ -1,0 +1,41 @@
+[
+  {
+    "product": "ontology-api",
+    "version": "0.3.11",
+    "chart": {
+      "repository": "charts/app",
+      "tag": "0.3.0",
+      "digest": "sha256:9f4475ca1f91ebc93ceba2a7d9e72c3d417e7c264d02d36318dcf395ddf8c88f"
+    },
+    "images": [
+      {
+        "repository": "products/ontology-api",
+        "tag": "0.3.11",
+        "digest": "sha256:404a35cf9d5f06e8ed828d5b274691f37c7c646ab3a77dc6bb99458e0983d47e"
+      }
+    ],
+    "requires": {
+      "postgres": ">= 18, < 19"
+    }
+  },
+  {
+    "product": "ontology-worker",
+    "version": "0.3.11",
+    "chart": {
+      "repository": "charts/ontology-worker",
+      "tag": "0.1.0",
+      "digest": "sha256:0d6980b7f7366bfef318b0cee1c0b474ed0b076bf4f0eb81a36ce71d67dc21b1"
+    },
+    "images": [
+      {
+        "repository": "products/ontology-api",
+        "tag": "0.3.11",
+        "digest": "sha256:404a35cf9d5f06e8ed828d5b274691f37c7c646ab3a77dc6bb99458e0983d47e"
+      }
+    ],
+    "requires": {
+      "ontology-api": "= 0.3.11",
+      "postgres": ">= 18, < 19"
+    }
+  }
+]

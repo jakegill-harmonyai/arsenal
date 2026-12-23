@@ -1,0 +1,109 @@
+name: ontology-web
+description: Read-only ontology definitions and pipeline graphs for standalone and shell use
+chart: app
+versions:
+  - version: "0.1.0"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.1.0@sha256:92ff6da0e30c47d1b6892fa7ea2cabcdbe83611982e5963518529e7ae53c574c
+    requires:
+      ontology-api: ">= 0.1.0, < 0.2.0"
+      ontology-worker: ">= 0.1.0, < 0.2.0"
+  - version: "0.1.1"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.1.1@sha256:9cad69ce0e1cc440ec0d84060c8d66cb7328f813f17cbf1077fce2c652487e4b
+    requires:
+      ontology-api: ">= 0.1.0, < 0.2.0"
+      ontology-worker: ">= 0.1.0, < 0.2.0"
+  - version: "0.2.0"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.2.0@sha256:6cee7290f2c8ae2322a74bee200c4ca26c7158fe9e03231aab885de7908b1a54
+    requires:
+      ontology-api: ">= 0.1.2, < 0.2.0"
+      ontology-worker: ">= 0.1.0, < 0.2.0"
+  - version: "0.3.0"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.0@sha256:3de8eb3e909d420ea21d1a2903f192f65c5b0336f9a56b3c7fd883d8433f75b9
+    requires:
+      ontology-api: ">= 0.3.0, < 0.4.0"
+      ontology-worker: ">= 0.3.0, < 0.4.0"
+  - version: "0.3.1"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.1@sha256:61ae7d3a4fe9ab115e4d6462c55adfc92afea3cfd38766a02a082b4e89d63117
+    requires:
+      ontology-api: ">= 0.3.0, < 0.4.0"
+      ontology-worker: ">= 0.3.0, < 0.4.0"
+  - version: "0.3.2"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.2@sha256:74c2fae662eec4d64f353b2f8ea11cffa3d1038333c164c1ef2df81affc372c2
+    requires:
+      ontology-api: ">= 0.3.0, < 0.4.0"
+      ontology-worker: ">= 0.3.0, < 0.4.0"
+  - version: "0.3.3"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.3@sha256:02bf8307ba51aec6e87a4c1c071dc4ebee06c01e04d25d89bf98691dd6b9aea0
+    requires:
+      ontology-api: ">= 0.3.0, < 0.4.0"
+      ontology-worker: ">= 0.3.0, < 0.4.0"
+  - version: "0.3.4"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.4@sha256:d2955667ab238b55031b88bef84df87013868721c316d072ca661703481fa543
+    requires:
+      ontology-api: ">= 0.3.0, < 0.4.0"
+      ontology-worker: ">= 0.3.0, < 0.4.0"
+  - version: "0.3.5"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.5@sha256:5aa19a862ce07bec315c70d68fcd3602a2427ecae5713c6e24ea4dc0ae2bd562
+    requires:
+      ontology-api: ">= 0.3.5, < 0.4.0"
+      ontology-worker: ">= 0.3.5, < 0.4.0"
+  - version: "0.3.6"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.6@sha256:677a1b37cc9a1a1f55c93b2c2938789148263c4641062f3f07353a116f6c602b
+    requires:
+      ontology-api: ">= 0.3.6, < 0.4.0"
+      ontology-worker: ">= 0.3.6, < 0.4.0"
+  - version: "0.3.7"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.7@sha256:5f4ed8970e0c2b88dc594cf456ea21ce06b5f88ae48df035ca27c10937c822c4
+    requires:
+      ontology-api: ">= 0.3.6, < 0.4.0"
+      ontology-worker: ">= 0.3.6, < 0.4.0"
+  - version: "0.3.8"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.8@sha256:2a31f8e05cff8afb2e7a9372c115e9e538ce82b85efc8ae1b091169e78a8cb3c
+    requires:
+      ontology-api: ">= 0.3.6, < 0.4.0"
+      ontology-worker: ">= 0.3.6, < 0.4.0"
+  - version: "0.3.9"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.9@sha256:c9bb1a2d6ca201337d677fed7793810dff899579579c2b1295577266ea480efb
+    requires:
+      ontology-api: ">= 0.3.6, < 0.4.0"
+      ontology-worker: ">= 0.3.6, < 0.4.0"
+  - version: "0.3.12"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.12@sha256:9cf6e8b2aa8bebf6eec7375bf0b3ead6d104883de9aed13db8aa0dd6436db71f
+    requires:
+      ontology-api: ">= 0.3.12, < 0.4.0"
+      ontology-worker: ">= 0.3.12, < 0.4.0"
+  - version: "0.3.14"
+    chartVersion: "0.3.0"
+    images:
+      - localhost:5000/products/ontology-web:0.3.14@sha256:e719a21ae1087a192f1bfff7f46ec929c79a78f53250f8669eb543e15ef6c07f
+    requires:
+      ontology-api: ">= 0.3.14, < 0.4.0"
+      ontology-worker: ">= 0.3.14, < 0.4.0"

@@ -1,0 +1,9 @@
+image: ""
+pullSecret: registry
+api: ontology-api
+databaseSecret: ontology-db
+env: {}
+secretEnv: {}
+resources:
+  requests: {cpu: 250m, memory: 512Mi}
+  limits: {cpu: "2", memory: 2Gi}

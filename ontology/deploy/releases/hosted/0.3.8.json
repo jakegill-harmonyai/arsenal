@@ -1,0 +1,32 @@
+{
+  "id": "ontology",
+  "version": "0.3.8",
+  "sdk": 1,
+  "entry": "assets/entry-o9B8R73v.js",
+  "imports": [
+    "assets/shared-DZH9Ocm2.js",
+    "assets/table-CKBKi6vQ.js"
+  ],
+  "styles": [
+    "assets/style-B5fd2ZWJ.css"
+  ],
+  "routes": [
+    {
+      "id": "ontology",
+      "title": "Ontology",
+      "layout": "standard",
+      "path": ""
+    },
+    {
+      "id": "pipelines",
+      "title": "Pipelines",
+      "layout": "standard",
+      "path": "/pipelines",
+      "imports": [
+        "assets/Pipelines-CFcD8htH.js",
+        "assets/GraphCanvas-fabpSBmv.js"
+      ],
+      "styles": []
+    }
+  ]
+}

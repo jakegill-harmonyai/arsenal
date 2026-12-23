@@ -1,0 +1,5 @@
+apiVersion: v2
+name: ontology-worker
+description: Process ontology runs against the API's local Iceberg catalog
+type: application
+version: 0.1.1

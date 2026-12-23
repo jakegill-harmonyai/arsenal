@@ -1,0 +1,18 @@
+{
+  "id": "developer",
+  "version": "0.1.0",
+  "sdk": 1,
+  "entry": "assets/entry-DKGdAR6B.js",
+  "imports": [],
+  "styles": [
+    "assets/style-C5ob-iFR.css"
+  ],
+  "routes": [
+    {
+      "id": "applications",
+      "title": "Developer Console",
+      "layout": "standard",
+      "path": ""
+    }
+  ]
+}

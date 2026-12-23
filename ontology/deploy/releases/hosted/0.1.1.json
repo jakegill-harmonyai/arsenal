@@ -1,0 +1,22 @@
+{
+  "id": "ontology",
+  "version": "0.1.1",
+  "sdk": 1,
+  "entry": "assets/entry-GtkzGZGs.js",
+  "imports": [
+    "assets/rolldown-runtime-DN1TCW_I.js",
+    "assets/graph-Lcbhj84n.js"
+  ],
+  "styles": [
+    "assets/entry-DMis8RNf.css",
+    "assets/graph-CHE0_4K-.css"
+  ],
+  "routes": [
+    {
+      "id": "ontology",
+      "title": "Ontology",
+      "layout": "standard",
+      "path": ""
+    }
+  ]
+}

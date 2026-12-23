@@ -1,0 +1,144 @@
+{
+  "name": "developer",
+  "version": "0.1.2",
+  "components": [
+    {
+      "name": "developer-db",
+      "product": "postgres",
+      "version": "18.7-1",
+      "values": {
+        "storage": "2Gi"
+      }
+    },
+    {
+      "name": "developer-api",
+      "product": "developer-api",
+      "version": "0.1.2",
+      "values": {
+        "env": {
+          "DATABASE_URL": "postgresql://"
+        },
+        "healthPath": "/health",
+        "port": 8000,
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "512Mi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "128Mi"
+          }
+        },
+        "runAsGroup": 10001,
+        "runAsUser": 10001,
+        "secretEnv": {
+          "PGDATABASE": {
+            "key": "dbname",
+            "secret": "developer-db"
+          },
+          "PGHOST": {
+            "key": "host",
+            "secret": "developer-db"
+          },
+          "PGPASSWORD": {
+            "key": "password",
+            "secret": "developer-db"
+          },
+          "PGPORT": {
+            "key": "port",
+            "secret": "developer-db"
+          },
+          "PGUSER": {
+            "key": "user",
+            "secret": "developer-db"
+          }
+        }
+      },
+      "dependsOn": [
+        "developer-db"
+      ]
+    },
+    {
+      "name": "developer-web",
+      "product": "developer-web",
+      "version": "0.1.2",
+      "values": {
+        "env": {
+          "API_ORIGIN": "http://developer-api:8000"
+        },
+        "healthPath": "/health",
+        "port": 8080,
+        "runAsGroup": 101,
+        "runAsUser": 101
+      },
+      "dependsOn": [
+        "developer-api"
+      ]
+    }
+  ],
+  "inputs": {
+    "ontology": {
+      "kind": "service",
+      "workload": "developer-api",
+      "env": "ONTOLOGY_URL",
+      "product": "ontology-api",
+      "version": "\u003e= 0.3.15, \u003c 0.4.0",
+      "port": 8000
+    }
+  },
+  "shell": {
+    "entry": "developer-web",
+    "version": "0.1.2",
+    "basePath": "/developer",
+    "group": "Platform",
+    "navigation": [
+      {
+        "route": "applications",
+        "label": "Developer Console",
+        "icon": "Layers"
+      }
+    ]
+  },
+  "releases": [
+    {
+      "product": "developer-api",
+      "version": "0.1.2",
+      "chart": {
+        "repository": "charts/app",
+        "tag": "0.3.0",
+        "digest": "sha256:9f4475ca1f91ebc93ceba2a7d9e72c3d417e7c264d02d36318dcf395ddf8c88f"
+      },
+      "images": [
+        {
+          "repository": "products/developer-api",
+          "tag": "0.1.2",
+          "digest": "sha256:c12133757e24d2a3f31274e211adf06dddf6337c3b30a38ee53a033242443d0f"
+        }
+      ],
+      "requires": {
+        "ontology-api": "\u003e= 0.3.15, \u003c 0.4.0",
+        "postgres": "\u003e= 18, \u003c 19"
+      }
+    },
+    {
+      "product": "developer-web",
+      "version": "0.1.2",
+      "chart": {
+        "repository": "charts/app",
+        "tag": "0.3.0",
+        "digest": "sha256:9f4475ca1f91ebc93ceba2a7d9e72c3d417e7c264d02d36318dcf395ddf8c88f"
+      },
+      "images": [
+        {
+          "repository": "products/developer-web-hosted",
+          "tag": "0.1.2",
+          "digest": "sha256:2149998389408482c24ad9b379a7cf84afcde5c2bfdcdb8a4ea1cbf5e85abb27"
+        }
+      ],
+      "requires": {
+        "developer-api": "\u003e= 0.1.2, \u003c 0.2.0"
+      }
+    }
+  ]
+}

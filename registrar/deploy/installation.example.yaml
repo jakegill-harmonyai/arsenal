@@ -1,0 +1,6 @@
+spoke: factory
+application: registrar
+version: "0.1.3"
+bindings:
+  services: {ontology: ontology-api}
+  shell: workspace

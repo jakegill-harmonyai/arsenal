@@ -1,0 +1,18 @@
+{
+  "id": "ontology",
+  "version": "0.1.0",
+  "sdk": 1,
+  "entry": "assets/entry-tmUGGF_o.js",
+  "imports": [],
+  "styles": [
+    "assets/entry-atE7dRTj.css"
+  ],
+  "routes": [
+    {
+      "id": "ontology",
+      "title": "Ontology",
+      "layout": "standard",
+      "path": ""
+    }
+  ]
+}

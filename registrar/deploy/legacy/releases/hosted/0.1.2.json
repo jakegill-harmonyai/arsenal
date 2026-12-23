@@ -1,0 +1,18 @@
+{
+  "id": "developer",
+  "version": "0.1.2",
+  "sdk": 1,
+  "entry": "assets/entry-Ch1TZMVv.js",
+  "imports": [],
+  "styles": [
+    "assets/style-D13vwAjB.css"
+  ],
+  "routes": [
+    {
+      "id": "applications",
+      "title": "Developer Console",
+      "layout": "standard",
+      "path": ""
+    }
+  ]
+}

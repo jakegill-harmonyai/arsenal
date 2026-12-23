@@ -1,0 +1,44 @@
+{
+  "name": "workspace",
+  "version": "0.1.0-local.1",
+  "components": [
+    {
+      "name": "workspace",
+      "product": "shell",
+      "version": "0.1.0",
+      "values": {
+        "env": {
+          "SHELL_WORKSPACE": "[]"
+        },
+        "healthPath": "/readyz",
+        "port": 8080
+      },
+      "ingress": {
+        "host": "workspace.localhost",
+        "path": "/",
+        "allow": [
+          "172.26.0.0/16",
+          "10.42.0.0/16"
+        ]
+      }
+    }
+  ],
+  "releases": [
+    {
+      "product": "shell",
+      "version": "0.1.0",
+      "chart": {
+        "repository": "charts/app",
+        "tag": "0.3.0",
+        "digest": "sha256:9f4475ca1f91ebc93ceba2a7d9e72c3d417e7c264d02d36318dcf395ddf8c88f"
+      },
+      "images": [
+        {
+          "repository": "products/shell",
+          "tag": "0.1.0",
+          "digest": "sha256:3bd30b7806cdbb317036ceff859d193695af22e489811fb07150421d813d3bea"
+        }
+      ]
+    }
+  ]
+}

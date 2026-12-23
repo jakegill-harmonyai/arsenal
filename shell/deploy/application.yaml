@@ -1,0 +1,16 @@
+name: workspace
+version: "0.1.1"
+images:
+  workspace:
+    repository: products/shell
+    chart: app
+    chartVersion: "0.3.0"
+components:
+  - name: workspace
+    product: shell
+    version: "0.1.1"
+    values:
+      port: 8080
+      healthPath: /readyz
+      env:
+        SHELL_WORKSPACE: "[]"

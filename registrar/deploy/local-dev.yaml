@@ -1,0 +1,6 @@
+spoke: local-dev
+application: registrar
+version: "0.1.3-local.1"
+bindings:
+  services: {ontology: ontology-api}
+  shell: workspace

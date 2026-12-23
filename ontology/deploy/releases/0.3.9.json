@@ -1,0 +1,22 @@
+[
+  {
+    "product": "ontology-web",
+    "version": "0.3.9",
+    "chart": {
+      "repository": "charts/app",
+      "tag": "0.3.0",
+      "digest": "sha256:9f4475ca1f91ebc93ceba2a7d9e72c3d417e7c264d02d36318dcf395ddf8c88f"
+    },
+    "images": [
+      {
+        "repository": "products/ontology-web",
+        "tag": "0.3.9",
+        "digest": "sha256:c9bb1a2d6ca201337d677fed7793810dff899579579c2b1295577266ea480efb"
+      }
+    ],
+    "requires": {
+      "ontology-api": "\u003e= 0.3.6, \u003c 0.4.0",
+      "ontology-worker": "\u003e= 0.3.6, \u003c 0.4.0"
+    }
+  }
+]
