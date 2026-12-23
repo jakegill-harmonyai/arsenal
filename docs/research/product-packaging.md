@@ -1,0 +1,27 @@
+# Packaging a multi-service application
+
+An FDE should be able to select **Analytics** once. The product team should be able to replace its web image without rebuilding the API. A versioned feature release can satisfy both requirements by recording the exact component releases tested together. Each customer installation supplies its own connections and data bindings.
+
+## What other platforms package
+
+**Palantir Apollo** has two useful units. A [Helm chart Product Release](https://www.palantir.com/docs/apollo/managing-products/publishing-helm-charts) describes a chart, can identify several OCI artifacts and can declare version requirements on other Products. In the documented CLI workflow, the publisher makes images available to spokes through a registry. A [Module](https://www.palantir.com/docs/apollo/core/modules) groups Products, supplies common configuration and accepts variables at installation. Modules have versions, release channels and recalls. Individual entities can override their channel. This gives a team a way to distribute a configuration across environments while individual services continue to evolve.
+
+**Foundry Marketplace** shows an operator which resources will change. In an [installation job](https://www.palantir.com/docs/foundry/marketplace/install-product), an operator can reference an existing installation to satisfy an input, upgrade it, or include a new installation. Palantir illustrates this with a shared supply chain ontology that stays at its installed version while another product is installed. That distinction matters when Analytics and AI Search use the same Ontology service.
+
+**Snowflake Native Apps** show how to freeze a tested combination. Snowflake's [service specification example](https://docs.snowflake.com/en/developer-guide/native-apps/container-containers) uses separate server and web images. The provider lists the images in the application manifest. Creating a version fixes those images for its lifetime. Snowflake requires its own image repository. A provider can also specify the type and privileges of a [reference](https://docs.snowflake.com/en/developer-guide/native-apps/requesting-refs) and let the consumer bind it to a local table.
+
+**Replicated** exposes a separate distribution problem. Its [offline Helm workflow](https://docs.replicated.com/vendor/helm-install-airgap) builds an image inventory from rendered charts. Vendors must account for optional images and those pulled later by an operator. An offline copy must also preserve the architectures and digests on which the release depends.
+
+## How this applies to Shipyard
+
+The [Catalog](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/catalog.md) already pins charts and images. The [Analytics declaration](https://github.com/jakegill-harmonyai/product-catalog/blob/main/analytics/deploy/state.yaml) connects web, API and PostgreSQL workloads and names a local model credential. The [feature release](../architecture/vision.md#a-feature-in-the-catalog) proposed for Shipyard would give the tested combination its own identity. Shipyard already uses the term *module* for OpenTofu infrastructure.
+
+The [release format](https://github.com/jakegill-harmonyai/shipyard/blob/main/internal/protocol/release.go) accepts a list of images. The [spoke deployer](https://github.com/jakegill-harmonyai/shipyard/blob/main/internal/agent/deployer.go) rejects more than one image per chart, and [staged promotion](https://github.com/jakegill-harmonyai/shipyard/blob/main/internal/hub/spoke/rollout.go) requires exactly one. Grouping releases above the workload level preserves those checks. A [Bake group](https://github.com/jakegill-harmonyai/product-catalog/blob/main/docker-bake.hcl) selects what to build, and a [registration file](https://github.com/jakegill-harmonyai/product-catalog/blob/main/releases/0.1.0.json) can submit several releases. Neither records which versions an FDE should install together.
+
+The [current installation workflow](https://github.com/jakegill-harmonyai/product-catalog/blob/main/README.md) requires the operator to merge workload declarations and supply a local credential. A reusable installation should record which workloads it owns, which resources it references and the exact bindings chosen for that spoke. Removing Analytics should withdraw its routes and leave shared services in place. The spoke operator should control database retention.
+
+1. **Publish once.** [Feature CI](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/ci.md#from-products-to-a-reusable-feature) should test the web and API releases together, pin their versions and record the shell entry and requirements. A web-only update can publish a new combination with the existing API.
+2. **Bind per installation.** Let the spoke select a dedicated database, an existing compatible Ontology service and an [approved model connection](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/plans/model-gateway.md). Show which resources will change and which the feature will reuse.
+3. **Deploy through the existing planner.** Resolve the installation into the complete spoke declaration, preserving unrelated workloads. Track readiness separately for each component. An offline export can later collect the artifacts for that selection.
+
+The first proof should install Analytics on a spoke already running AI Search. Upgrading the Analytics frontend should leave the API, database, shared Ontology service and AI Search untouched.
