@@ -1,0 +1,15 @@
+{
+  "id": "ontology",
+  "version": "0.3.14",
+  "entry": "hosted/entry.tsx",
+  "routes": [
+    { "id": "ontology", "title": "Ontology", "layout": "standard", "path": "" },
+    {
+      "id": "pipelines",
+      "title": "Pipelines",
+      "layout": "standard",
+      "path": "/pipelines",
+      "page": "src/features/ontology/Pipelines.tsx"
+    }
+  ]
+}
