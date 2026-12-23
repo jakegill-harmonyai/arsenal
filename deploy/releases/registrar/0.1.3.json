@@ -1,0 +1,144 @@
+{
+  "name": "registrar",
+  "version": "0.1.3",
+  "components": [
+    {
+      "name": "registrar-db",
+      "product": "postgres",
+      "version": "18.7-1",
+      "values": {
+        "storage": "2Gi"
+      }
+    },
+    {
+      "name": "registrar-api",
+      "product": "registrar-api",
+      "version": "0.1.3",
+      "values": {
+        "env": {
+          "DATABASE_URL": "postgresql://"
+        },
+        "healthPath": "/health",
+        "port": 8000,
+        "resources": {
+          "limits": {
+            "cpu": "1",
+            "memory": "512Mi"
+          },
+          "requests": {
+            "cpu": "100m",
+            "memory": "128Mi"
+          }
+        },
+        "runAsGroup": 10001,
+        "runAsUser": 10001,
+        "secretEnv": {
+          "PGDATABASE": {
+            "key": "dbname",
+            "secret": "registrar-db"
+          },
+          "PGHOST": {
+            "key": "host",
+            "secret": "registrar-db"
+          },
+          "PGPASSWORD": {
+            "key": "password",
+            "secret": "registrar-db"
+          },
+          "PGPORT": {
+            "key": "port",
+            "secret": "registrar-db"
+          },
+          "PGUSER": {
+            "key": "user",
+            "secret": "registrar-db"
+          }
+        }
+      },
+      "dependsOn": [
+        "registrar-db"
+      ]
+    },
+    {
+      "name": "registrar-web",
+      "product": "registrar-web",
+      "version": "0.1.3",
+      "values": {
+        "env": {
+          "API_ORIGIN": "http://registrar-api:8000"
+        },
+        "healthPath": "/health",
+        "port": 8080,
+        "runAsGroup": 101,
+        "runAsUser": 101
+      },
+      "dependsOn": [
+        "registrar-api"
+      ]
+    }
+  ],
+  "inputs": {
+    "ontology": {
+      "kind": "service",
+      "workload": "registrar-api",
+      "env": "ONTOLOGY_URL",
+      "product": "ontology-api",
+      "version": "\u003e= 0.3.15, \u003c 0.4.0",
+      "port": 8000
+    }
+  },
+  "shell": {
+    "entry": "registrar-web",
+    "version": "0.1.3",
+    "basePath": "/registrar",
+    "group": "Platform",
+    "navigation": [
+      {
+        "route": "applications",
+        "label": "Registrar",
+        "icon": "Layers"
+      }
+    ]
+  },
+  "releases": [
+    {
+      "product": "registrar-api",
+      "version": "0.1.3",
+      "chart": {
+        "repository": "charts/app",
+        "tag": "0.3.0",
+        "digest": "sha256:9f4475ca1f91ebc93ceba2a7d9e72c3d417e7c264d02d36318dcf395ddf8c88f"
+      },
+      "images": [
+        {
+          "repository": "products/registrar-api",
+          "tag": "0.1.3",
+          "digest": "sha256:bba9cb57d4c452f2828661d2b817899b5140cbd09406c3729e2ac7d93c0361f0"
+        }
+      ],
+      "requires": {
+        "ontology-api": "\u003e= 0.3.15, \u003c 0.4.0",
+        "postgres": "\u003e= 18, \u003c 19"
+      }
+    },
+    {
+      "product": "registrar-web",
+      "version": "0.1.3",
+      "chart": {
+        "repository": "charts/app",
+        "tag": "0.3.0",
+        "digest": "sha256:9f4475ca1f91ebc93ceba2a7d9e72c3d417e7c264d02d36318dcf395ddf8c88f"
+      },
+      "images": [
+        {
+          "repository": "products/registrar-web-hosted",
+          "tag": "0.1.3",
+          "digest": "sha256:de54fa86c888249dee2c42f2cb21d63c30c8e8ef07522e2414a200b7b6df71ae"
+        }
+      ],
+      "requires": {
+        "registrar-api": "\u003e= 0.1.3, \u003c 0.2.0"
+      }
+    }
+  ]
+}
