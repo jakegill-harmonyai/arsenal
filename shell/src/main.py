@@ -52,8 +52,11 @@ async def lifespan(app: Starlette):
     ):
         state.client = client
         watcher = None
-        if managed is not None:
-            state.active, state.origins = await discover(managed, state.renderer, client)
+        base = os.environ.get("SHELL_BASE_WORKSPACE")
+        if managed is not None or base is not None:
+            state.active, state.origins = await discover(
+                "[]" if managed is None else managed, state.renderer, client, base=base
+            )
         else:
             products = os.environ.get("SHELL_PRODUCTS")
             state.products = Path(products).resolve(strict=True) if products else None

@@ -72,12 +72,16 @@ async def fetch_release(client: ClientSession, pin: Hosted) -> Release:
         return Release.model_validate_json(body)
 
 
-async def discover(raw: str, renderer: Renderer, client: ClientSession) -> tuple[Revision, dict[str, str]]:
-    """Only Shipyard-supplied service names and ports can become proxy destinations."""
-    if len(raw.encode()) >= MAX_DOCUMENT:
-        raise ValueError("oversized SHELL_WORKSPACE")
-    pins = TypeAdapter(list[Hosted]).validate_json(raw)
-    revision = hashlib.sha256(raw.encode()).hexdigest()
+async def discover(
+    raw: str, renderer: Renderer, client: ClientSession, *, base: str | None = None
+) -> tuple[Revision, dict[str, str]]:
+    """Combine installed products and the host release's entries before discovery."""
+    documents = [raw] if base is None else [raw, base]
+    if sum(len(doc.encode()) for doc in documents) >= MAX_DOCUMENT:
+        raise ValueError("oversized hosted workspace")
+    adapter = TypeAdapter(list[Hosted])
+    pins = [pin for doc in documents for pin in adapter.validate_json(doc)]
+    revision = hashlib.sha256("\0".join(documents).encode()).hexdigest()
     if not pins:
         return Revision(revision, {}, set()), {}
     origins = {pin.id: pin.origin for pin in pins}

@@ -14,7 +14,7 @@ Run one worker per container. A Shipyard rollout supplies a complete workspace a
 
 The Python image uses the existing [Dockerfile path](cmd/shell/Dockerfile) and port 8080. The [application](deploy/application.yaml) and [installation example](deploy/installation.example.yaml) target candidate `0.1.1`. Publish and register that version before selecting it. The [previous bundle](deploy/releases/0.1.0.json) and [local-dev selection](deploy/local-dev.yaml) still reference the Go release. Preserve the existing image tags and digests.
 
-[Shipyard's application workflow](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/applications.md) composes hosted products that bind to this workload. Setting `SHELL_WORKSPACE` to `[]` starts an empty, ready workspace. When the deployment changes, Shell loads the listed web services' manifests before serving navigation and proxying their assets and APIs. Leave this variable unset to use the local file configuration below.
+[Shipyard](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/applications.md) updates `SHELL_WORKSPACE` when products bind to the host. The release can also provide `SHELL_BASE_WORKSPACE`. Shell validates both lists together before loading web manifests. Duplicate IDs or base paths prevent activation. Installed products come first, so their first navigation route remains the landing page. With only base entries, the first base route is home. Two empty lists yield an empty, ready host. Unset both for local file configuration.
 
 ## Open an installed workspace
 
@@ -81,7 +81,8 @@ Every change validates as one unit. Local file mode also checks declared assets 
 
 | Variable | Purpose |
 | --- | --- |
-| `SHELL_WORKSPACE` | Shipyard selection as a JSON array. When set, hosted mode takes precedence over file settings. |
+| `SHELL_WORKSPACE` | JSON array managed by Shipyard. Either workspace variable selects hosted mode. |
+| `SHELL_BASE_WORKSPACE` | Optional JSON array of hosted entries owned by the host release, in the same format. |
 | `SHELL_CONFIG` | Application file. The container defaults to `/config/application.json`. |
 | `SHELL_ADDR` | HTTP listener. The local process defaults to `127.0.0.1:5390`. |
 | `SHELL_STATE` | Optional last valid bundle file in an existing writable directory. Use a persistent volume for restart recovery. |

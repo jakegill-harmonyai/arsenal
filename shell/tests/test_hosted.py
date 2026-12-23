@@ -20,6 +20,7 @@ from src.documents import Renderer
 @asynccontextmanager
 async def serve(workspace):
     env = dict(os.environ, SHELL_ADDR="127.0.0.1:0", SHELL_WORKSPACE=json.dumps(workspace))
+    env.pop("SHELL_BASE_WORKSPACE", None)
     process = await asyncio.create_subprocess_exec(
         sys.executable, "-m", "src.main", stdout=asyncio.subprocess.PIPE, env=env
     )
@@ -62,6 +63,14 @@ def test_reject_invalid_workspace(pin):
             ]:
                 with pytest.raises(ValueError):
                     await discover(invalid, renderer, client)
+                with pytest.raises(ValueError):
+                    await discover("[]", renderer, client, base=invalid)
+            managed = json.dumps([registered])
+            for other in [dict(registered, basePath="/other"), dict(registered, id="other")]:
+                with pytest.raises(ValueError, match="duplicate hosted"):
+                    await discover(managed, renderer, client, base=json.dumps([other]))
+            with pytest.raises(ValueError, match="oversized"):
+                await discover(managed, renderer, client, base=" " * (MAX_DOCUMENT - len(managed)))
         async with serve([]) as host:
             assert (await host.get("/readyz")).status == 204
             assert (await host.get("/")).status == 404
