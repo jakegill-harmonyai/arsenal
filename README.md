@@ -7,9 +7,10 @@ Shell hosts applications. Ontology supplies shared data. Registrar registers app
 | Directory | Responsibility | Start here |
 | --- | --- | --- |
 | [modules/shell/](modules/shell/README.md) | Starlette host, navigation, routing, web module lifecycle and proxy | [Hosting SDK](modules/shell/apps/sdk/index.ts) |
-| [modules/ontology/](modules/ontology/README.md) | FastAPI, Iceberg pipelines, data definitions, Contracts and application reads | [HTTP schema](modules/ontology/apps/api/openapi.json) · [Python client](modules/ontology/apps/sdk/README.md) |
+| [modules/ontology/](modules/ontology/README.md) | FastAPI, Iceberg pipelines, data definitions, Contracts and application reads | [HTTP schema](modules/ontology/apps/api/openapi.json) · [Python client](modules/ontology/apps/sdk/application/README.md) |
 | [modules/registrar/](modules/registrar/README.md) | Application registrations, previews and Contract editor | [HTTP schema](modules/registrar/apps/api/openapi.json) · [Ontology adapter](modules/registrar/apps/api/src/services/ontology.py) |
 | [deploy/](deploy/README.md) | Platform release, Helm charts, installation example and release history | [Shipyard application](deploy/application.yaml) |
+| [tools/](tools/) | OpenAPI client generation and the VS Code MCP server | [Editor setup](tools/mcp/README.md) · [Publish a pipeline](docs/development/ontology-sdk-and-mcp.md) |
 | [tests/](tests/) | Public interface compatibility and disposable multi-module tests | [Integration runner](tests/integration/run.sh) |
 
 ## Module layout
@@ -20,7 +21,9 @@ Platform source lives in `modules/`. Each module follows the same `apps/` layout
 | --- | --- |
 | `apps/api/` | Python source, tests, uv lockfile and API-specific files. Ontology also runs its worker from this package. |
 | `apps/web/` | React host or hosted frontend, tests and npm lockfile. |
-| `apps/sdk/` | Public client for other applications. Shell provides the TypeScript hosting interface and Ontology provides the Python client. |
+| `apps/sdk/` | Public interfaces. Shell provides the TypeScript hosting SDK. Ontology packages its Python SDKs separately. |
+| [`apps/sdk/application/`](modules/ontology/apps/sdk/application/README.md) | Applications read published data through their Contract. |
+| [`apps/sdk/management/`](modules/ontology/apps/sdk/management/) | FDEs configure Ontology, run pipelines and manage application Contracts through Registrar. |
 
 Run Docker Bake from the repository root. Run module-specific Compose and Make commands from the module root. Run uv in `apps/api/` and npm in `apps/web/`. Ontology and Registrar build separate images from those directories. Shell builds a single image from its [module Dockerfile](modules/shell/Dockerfile).
 
@@ -40,6 +43,8 @@ Run these commands from the repository root. The standalone checks require no ex
 | --- | --- |
 | `make test-compatibility` | Python standard library checks for public schemas, hosted routes, release pins and local documentation links. |
 | `make test` | Compatibility checks, Shell proxy and Chrome checks, Python tests, web tests, lint, standalone and hosted builds. For database coverage use `TEST_DATABASE_URL` pointing at disposable PostgreSQL. |
+| `make test-clients` | Check OpenAPI generation and exercise the installed Python wheels in isolated environments. |
+| `make test-developer` | Run the client and product checks, then use Python and MCP to publish a CSV, verify a saved chart, replay the original delivery and rebind to a PostgreSQL view. |
 | `make test-integration` | Build and run Shell, Registrar, Ontology and temporary databases. Seed synthetic ERP data and exercise registration, data previews, saved Contracts and fork isolation in Chrome. |
 | `make test-products` | Also exercise the separately built Analytics and Explorer workloads, cross-product navigation, publication selection and reads during a Registrar outage. |
 
@@ -49,7 +54,7 @@ Use Chrome or set `CHROME_BIN`. Integration runs require Docker Compose with Bui
 make test-products ANALYTICS_DIR=/work/analytics EXPLORER_DIR=/work/explorer
 ```
 
-The runner reads the platform entries from [the release](deploy/application.yaml) and checks them against [the integration fixture](tests/integration/application.json). The test images use the local platform SDKs. Running the tests does not publish images or change installed releases. The default compute tests exercise local execution. [Live Spark replay](modules/ontology/README.md#spark-connect) is opt-in.
+The runner reads the platform entries from [the release](deploy/application.yaml) and checks them against [the integration fixture](tests/integration/application.json). The web images use the local Shell SDK. The product API images install their pinned Ontology wheels. Running the tests does not publish images or change installed releases. The default compute tests exercise local execution. [Live Spark replay](modules/ontology/README.md#spark-connect) is opt-in.
 
 ## Delivery and ownership
 

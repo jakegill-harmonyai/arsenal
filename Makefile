@@ -27,3 +27,14 @@ test-integration: tests/integration/node_modules/.package-lock.json
 
 test-products: tests/integration/node_modules/.package-lock.json
 	bash tests/integration/run.sh products
+
+.PHONY: generate-clients test-clients test-developer
+
+generate-clients:
+	python3 tools/clients/generate.py
+
+test-clients:
+	bash tools/clients/test.sh
+
+test-developer: tests/integration/node_modules/.package-lock.json
+	bash tools/clients/test.sh developer

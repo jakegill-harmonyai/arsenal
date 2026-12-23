@@ -40,7 +40,7 @@ ONTOLOGY_URL=http://ontology-api:8000
 ONTOLOGY_APPLICATION_ID=<registration UUID>
 ```
 
-Each backend builds the [existing client's](../../modules/ontology/apps/sdk/src/ontology_sdk/client.py) base URL as `{ONTOLOGY_URL}/applications/{application_id}`. The client already appends `/ontology`. This keeps the client generic and lets two instances of the same image use different Contracts. The browser continues to call its product API.
+Each backend builds the [existing client's](../../modules/ontology/apps/sdk/application/src/industrialize/ontology/sdk/client.py) base URL as `{ONTOLOGY_URL}/applications/{application_id}`. The client already appends `/ontology`. This keeps the client generic and lets two instances of the same image use different Contracts. The browser continues to call its product API.
 
 ```text
 GET  /applications/{application_id}/ontology/publications

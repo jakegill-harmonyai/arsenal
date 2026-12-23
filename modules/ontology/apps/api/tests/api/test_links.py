@@ -7,7 +7,7 @@ from uuid import uuid4
 import pyarrow.compute as pc
 import pytest
 import yaml
-from ontology_sdk import Ontology
+from installation_reads import InstallationReads
 from refresh_factory import DECISIONS, GAUGE, LINK, RESULTS, RUNS, policies, select_policy, selection, upload
 from refresh_factory import LOT as LOT_PIPELINE
 
@@ -32,7 +32,7 @@ def test_traverse_and_page_links(client, register, submit, installation):
         result = client.get(f"/ontology/runs/{run['id']}").json()
         assert result["status"] == "succeeded", result
     assert set(result["inputs"]) == {"raw.erp_results", "raw.erp_inspections", "link:lot_ref:subjects@1", "link:gauge_ref:gauges@1"}
-    sdk = Ontology("http://testserver", client=client)
+    sdk = InstallationReads(client)
     assert {link.name: link.cardinality for link in sdk.link_types()} == {
         "Inspection.subject": "many_to_one", "InspectedWith": "many_to_many",
     }

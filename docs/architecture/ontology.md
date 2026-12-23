@@ -105,7 +105,7 @@ These patterns describe how a feature reads data. An FDE need not choose a mode.
 
 ### What works today
 
-The [Python client](../../modules/ontology/apps/sdk/README.md) uses the application's configured base URL. The [application routes](../../modules/ontology/apps/api/src/routes/ontology/applications.py) apply saved selections to discovery, queries, batches, extracts, direct object reads and link traversal. Registrar uses the full installation inventory for editing and previews. Authentication, service identity and user identity remain deferred.
+The [Python client](../../modules/ontology/apps/sdk/application/README.md) uses the application's configured base URL. The [application routes](../../modules/ontology/apps/api/src/routes/ontology/applications.py) apply saved selections to discovery, queries, batches, extracts, direct object reads and link traversal. Registrar uses the full installation inventory for editing and previews. Authentication, service identity and user identity remain deferred.
 
 **First acceptance case.** Give Analytics and Explorer separate Contracts in the same factory installation. Include *Production plan* in the Analytics Contract alone. Verify that Explorer can neither list it nor query it by a known ID. Share it with Explorer, confirm a read, withdraw it and repeat both checks. Analytics must keep working throughout, with no redeployment or changes to either pipeline.
 
@@ -119,7 +119,7 @@ The SDK should support fetching related data in one request where possible. Reso
 
 Configure each backend with the spoke-local service URL. For example, a Kubernetes Service named `ontology-api` exposing port 8000 in the same namespace could use `ONTOLOGY_URL=http://ontology-api:8000`. Shipyard resolves the declared service binding into that URL. Each installation has its own registry, ledger and warehouse. The SDK, routes and UI use that installation directly. There is no account switch in Ontology.
 
-OpenAPI describes how to call the service. A versioned pipeline describes what each row represents, its key, fields and measures. The [shared Python SDK](../../modules/ontology/apps/sdk/README.md) handles the HTTP calls while each product chooses the resources it supports. Keep customer-specific source mappings in Ontology.
+OpenAPI describes how to call the service. A versioned pipeline describes what each row represents, its key, fields and measures. The [shared Python SDK](../../modules/ontology/apps/sdk/application/README.md) handles the HTTP calls while each product chooses the resources it supports. Keep customer-specific source mappings in Ontology.
 
 ### One publication, two consumers
 

@@ -1,0 +1,28 @@
+# Only included in the disposable developer workflow test.
+x-developer: &developer
+  environment:
+    INDUSTRIALIZE_MCP_WRITES: "1"
+    ONTOLOGY_REGISTRY: examples/developer.yaml
+    EXCEPTION_READER_URL: postgresql://reader:test-only@exception-db:5432/exceptions
+  volumes:
+    - ${DEVELOPER_REGISTRY:?Missing disposable registry}:/app/examples/developer.yaml:ro
+
+services:
+  ontology-api: *developer
+  ontology-worker: *developer
+  registrar-api:
+    environment:
+      INDUSTRIALIZE_MCP_WRITES: "1"
+  exception-db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: exceptions
+      POSTGRES_PASSWORD: test-only
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d exceptions"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - ./exceptions.sql:/docker-entrypoint-initdb.d/exceptions.sql:ro

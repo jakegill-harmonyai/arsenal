@@ -5,13 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from pydantic_core import to_json
-from sqlalchemy import BigInteger, Boolean, DateTime, Select, Text, bindparam, cast, column, func, select
+from sqlalchemy import BigInteger, Boolean, DateTime, Numeric, Select, Text, bindparam, cast, column, func, select
 from sqlalchemy.dialects.postgresql import JSONB
 
 from .client import Ontology
 from .models import Dataset
 
-_TYPES = {"string": Text(), "int": BigInteger(), "instant": DateTime(timezone=True), "boolean": Boolean()}
+_TYPES = {"decimal": Numeric(18, 6), "string": Text(), "int": BigInteger(), "instant": DateTime(timezone=True), "boolean": Boolean()}
 
 
 class PublicationSource:

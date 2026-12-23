@@ -1,7 +1,7 @@
 """A clock for a sampled series is a declared property of its pipeline definition."""
 
 import pytest
-from ontology_sdk.models import Relation as PublishedRelation
+from industrialize.ontology.sdk.models import Relation as PublishedRelation
 from pydantic import ValidationError
 
 from ontology.model import Relation

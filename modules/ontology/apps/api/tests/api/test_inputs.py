@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pyarrow as pa
 import pytest
-from ontology_sdk import Ontology
+from industrialize.ontology.sdk import Ontology
 
 from src.lib.db.installation import prepare_ledger
 from src.lib.db.session import get_engine
@@ -73,7 +73,8 @@ def test_mapped_reads(client, installation, register, submit):
     assert projected.pipeline == alias and projected.output.key == ["plant"]
     assert set(projected.measures) == {"failures"}
     assert projected.run_id == source.run_id
-    rows = sdk.publication(alias).query().rows
+    assert [status.ready for status in sdk.inputs.capabilities()] == [True, False]
+    rows = sdk.inputs.publication(alias).query().rows
     assert rows and set(rows[0]) == set(fields)
     pin = {"run_id": source.run_id}
     plant = rows[0]["plant"]
@@ -126,3 +127,8 @@ def test_bound_objects_and_links(client, installation, register, submit):
     assert item["label"] == original["properties"]["instrument"]
     reverse = client.get(root + "tools@2/links/" + item["ref"] + "?reverse=true").json()
     assert reverse["items"][0]["object_type"] == "inspect.subject@2"
+    with Ontology("http://testserver", application_id=app, client=client) as sdk:
+        assert sdk.inputs.get_object("inspect.subject@2", "LOT-8000").ref == "LOT-8000"
+        tools = sdk.inputs.linked_objects("inspect.tools@2", "LOT-8000", limit=1)
+        assert tools.items[0].label == item["label"]
+        assert sdk.inputs.linked_objects("inspect.tools@2", item["ref"], reverse=True).items[0].object_type == "inspect.subject@2"

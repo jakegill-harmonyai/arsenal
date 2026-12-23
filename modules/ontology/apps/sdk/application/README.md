@@ -4,26 +4,30 @@ Use this read-only HTTP client from a product backend. Each request reads a publ
 
 ## Select a Contract
 
-For product reads, construct `Ontology(f"{base_url.rstrip('/')}/applications/{application_id}")` with the registered application UUID from Registrar. The client appends `/ontology`. Use the installation URL alone for the installation-wide examples below.
+Install Python 3.11 or later and the `industrialize-ontology-sdk` wheel. From a Platform Core checkout you can also run `uv pip install ./modules/ontology/apps/sdk/application`. The application deployment supplies `ONTOLOGY_URL` (the Ontology service base) and `ONTOLOGY_APPLICATION_ID` (its registration UUID). Missing configuration fails before a read. A registration selects a Contract. Caller authorization remains deferred.
 
-## Install and connect
+```python
+from industrialize.ontology.sdk import Ontology
 
-From the `modules/ontology/` directory, use `uv pip install ./apps/sdk` in the consuming environment. For Arrow extraction use `uv pip install './apps/sdk[arrow]'`. To build a distributable wheel run `uv build --wheel apps/sdk`. Python 3.11 or later is required.
+with Ontology() as ontology:
+    print([d.pipeline for d in ontology.datasets()])
+    print(ontology.inputs.capabilities())
+```
 
-The following example uses the [local demo](../../README.md#run-the-service-locally) with the API still running. Set `ONTOLOGY_URL` to the service base URL, for example `http://127.0.0.1:8010`. The client adds `/ontology`. Reuse a client across requests and close it at shutdown. You can supply an existing `httpx.Client` with `client=` and manage its lifetime yourself.
+The [management client and MCP server](../../../../../tools/mcp/README.md) are separate development tools. For a named input, use the alias from the Contract with `ontology.inputs.get_object(alias, ref)`, `ontology.inputs.linked_objects(alias, ref, reverse=True)` or `ontology.inputs.publication(alias)`. For a service with explicit settings, `Ontology(base_url, application_id=registration_uuid)` and an already scoped base ending in `/applications/{uuid}` are also supported. An injected `httpx.Client` remains caller-owned.
 
-Install `./apps/sdk[analytics]` for the optional [PostgreSQL adapter](src/ontology_sdk/analytics.py). A request-scoped `PublicationSource` supplies a typed SQLAlchemy select. Bind its `parameter` to `records()` only at execution. This reads the complete pinned Arrow result once and leaves rows out of compiled SQL. Use the HTTP query operations directly for supported aggregations.
+Use the `arrow` extra for extraction. Use the `analytics` extra for the optional [PostgreSQL adapter](src/industrialize/ontology/sdk/analytics.py). A request-scoped `PublicationSource` supplies a typed SQLAlchemy select. Bind its `parameter` to `records()` only at execution. This reads the complete pinned Arrow result once and leaves rows out of compiled SQL. Use the HTTP query operations directly for supported aggregations.
 
 The service currently assumes a trusted development environment. Configure the service URL once per installation. Caller authorization remains deferred.
 
 ## Follow a link
 
-Use the [factory installation](../../docs/links.md). The client discovers both directions of a relationship with `link_types()`. The same paged call handles join tables and foreign keys.
+Use the [factory installation](../../../docs/links.md). The client discovers both directions of a relationship with `link_types()`. The same paged call handles join tables and foreign keys.
 
 ```python
-from ontology_sdk import Ontology
+from industrialize.ontology.sdk import Ontology
 
-with Ontology("http://127.0.0.1:5391/products/ontology/api") as ontology:
+with Ontology() as ontology:
     link = next(item for item in ontology.link_types() if item.name == "InspectedWith")
     cursor = None
     lots = []
@@ -41,11 +45,9 @@ with Ontology("http://127.0.0.1:5391/products/ontology/api") as ontology:
 Discover the published fields, measures, key and run ID. Choose a run once for a dashboard. Each named chart executes against that recorded snapshot. This example counts failed checks at each depot and reports the number of sites in the same HTTP request.
 
 ```python
-import os
+from industrialize.ontology.sdk import Ontology
 
-from ontology_sdk import Ontology
-
-with Ontology(os.environ["ONTOLOGY_URL"]) as ontology:
+with Ontology() as ontology:
     dataset = next(d for d in ontology.datasets() if d.pipeline == "failures_by_site@1")
     sites = ontology.publication(dataset.pipeline, run_id=dataset.run_id)
     charts = sites.batch({
@@ -63,7 +65,7 @@ with Ontology(os.environ["ONTOLOGY_URL"]) as ontology:
 An Analytics link to Explorer can carry the pipeline, run ID and filters. Resolve the service URL from the product's deployment configuration. The following request uses the same run even if a newer one is now current.
 
 ```python
-with Ontology(os.environ["ONTOLOGY_URL"]) as ontology:
+with Ontology() as ontology:
     sites = ontology.publication("failures_by_site@1", run_id=run_id)
     north = sites.extract(fields=["site", "failed_checks", "checks_with_open_work"], equals={"site": "North"})
     print(north.run_id, north.snapshot_id, north.table.to_pylist())
@@ -77,7 +79,7 @@ For current object navigation, call `ontology.get_object("Inspection", "a")` or 
 
 ## HTTP contract
 
-All paths below start at `/ontology/publications`. The selected binding pins a `PipelineDefinition`. Dataset discovery omits mapping code, raw input locations and executable queries.
+All paths below start at `/applications/{uuid}/ontology/publications`. The selected binding pins a `PipelineDefinition`. Dataset discovery omits mapping code, raw input locations and executable queries.
 
 | Path | Behavior |
 | --- | --- |
@@ -92,4 +94,4 @@ Each POST accepts an optional positive `run_id`. A pin must identify a successfu
 - **Grouping.** Use `aggregates` and optional `group_by` instead of `fields`. Group by up to ten non-measure columns. Name up to twenty outputs. `count` counts published rows. `count_distinct` counts unique non-null field values. `min` and `max` take a field. `sum` accepts a declared integer measure and returns null if any contributing value is unavailable. Only sum disjoint groups. The API cannot recover distinct underlying objects from overlapping summary rows.
 - **Limits.** Filtering precedes aggregation. The JSON limit applies to the result. Extracts accept projection and filters, with a maximum of 100,000 rows and 32 MiB of encoded data. A lower `limit` is a completeness requirement. Oversized extracts return HTTP 413. Narrow the selection or request an aggregate. Invalid fields, operators and combinations return HTTP 422.
 
-See the [OpenAPI document](../api/openapi.json) for the full request types. Analytics and Explorer illustrate the intended callers. Their integration is separate from this package.
+See the [OpenAPI document](../../api/openapi.json) for the full request types. Analytics and Explorer illustrate the intended callers. Their integration is separate from this package.

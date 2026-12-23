@@ -1,0 +1,3 @@
+[targets.dev-local]
+ontology = "http://workspace.localhost:8080/products/ontology/api"
+registrar = "http://workspace.localhost:8080/products/registrar/api"

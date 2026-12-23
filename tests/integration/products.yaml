@@ -1,4 +1,4 @@
-# Optional consumers. Only their images and the two public SDK directories cross repositories.
+# Optional consumers. Product APIs install their pinned application SDK wheels.
 x-database: &database
   image: postgres:18.7
   tmpfs: [/var/lib/postgresql]
@@ -22,7 +22,6 @@ services:
     build:
       context: ${ANALYTICS_DIR}/apps/api
       additional_contexts:
-        ontology-sdk: ../../modules/ontology/apps/sdk
         analytics-ui: ${ANALYTICS_DIR}/apps/web
     environment:
       ANALYTICS_TIMEZONE: UTC
@@ -51,8 +50,6 @@ services:
   explorer-api:
     build:
       context: ${EXPLORER_DIR}/apps/api
-      additional_contexts:
-        ontology-sdk: ../../modules/ontology/apps/sdk
     environment:
       ANALYTICS_TIMEZONE: UTC
       ONTOLOGY_URL: http://ontology-api:8000

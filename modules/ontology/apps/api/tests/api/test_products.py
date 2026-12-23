@@ -5,7 +5,7 @@ from uuid import uuid4
 import httpx
 import pyarrow as pa
 import pytest
-from ontology_sdk import Ontology
+from installation_reads import InstallationReads
 
 from src.services.ontology.publication import reader
 from src.worker import run_once
@@ -160,7 +160,7 @@ def test_sdk_large_publication(client, register, submit, installation):
     raw.append(pa.table({"vehicle_ref": [f"vehicle_{i}" for i in range(800)], "fleet_number": [f"fleet_{i % 4}" for i in range(800)]}))
     published = submit(register("vehicles"))["id"]
     assert run_once(installation)
-    with Ontology("http://testserver", client=client) as ontology:
+    with InstallationReads(client) as ontology:
         [dataset] = ontology.datasets()
         assert dataset.pipeline == "subjects@1"
         assert dataset.interface == "Inspectable@1"
@@ -201,7 +201,7 @@ def test_sdk_pins_original_publication(client, register, submit, installation):
     binding = register()
     original = submit(binding)["id"]
     assert run_once(installation)
-    sdk = Ontology("http://testserver", client=client)
+    sdk = InstallationReads(client)
     current = sdk.publication("failures_by_site@1")
     first = current.query(aggregates=WORK)
     assert first.run_id == original

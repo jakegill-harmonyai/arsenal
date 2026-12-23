@@ -38,7 +38,7 @@ Ontology and Pipelines stay read-only in the UI. [Registrar](registrar.md) edits
 | Use of code | Role in this design |
 | --- | --- |
 | Manage a customer's ontology | The planned management SDK and MCP tools call the same API from the FDE's editor. The spoke retains drafts and revision history after the editor closes. |
-| Consume a customer's ontology | The [existing Python client](../../modules/ontology/apps/sdk/README.md) reads published data. Future generated types can reflect the definitions available to an application. Regenerating client code leaves the ontology unchanged. |
+| Consume a customer's ontology | The [existing Python client](../../modules/ontology/apps/sdk/application/README.md) reads published data. Future generated types can reflect the definitions available to an application. Regenerating client code leaves the ontology unchanged. |
 | Distribute reusable definitions | A product team could version interfaces, templates or example definitions in Git. Importing them would propose a local change. Updating the package would leave existing installations unchanged until reviewed. |
 
 For example, a Python class named `ProductionLot` could describe an object returned by the API. The class can be regenerated from the spoke. Editing that class has no effect on the installed type.

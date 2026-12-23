@@ -44,4 +44,4 @@ line-length = 150
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "../sdk/src"]
+pythonpath = [".", "../sdk/application/src"]

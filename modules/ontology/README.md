@@ -4,7 +4,7 @@ A spoke runs a FastAPI service and one or more Python workers. PostgreSQL stores
 
 Read the [implementation plan](PLAN.md) for the full design, ownership boundaries, acceptance cases and remaining work. The [OpenAPI contract](apps/api/openapi.json) describes the HTTP interface. The standalone CLI below remains available for development.
 
-Run Docker Bake from the repository root and Compose from `modules/ontology/`. For Python development, use `modules/ontology/apps/api/`, which contains the worker, examples, migrations and OpenAPI schema. The [web client](apps/web/README.md) and [Python SDK](apps/sdk/README.md) have separate package directories.
+Run Docker Bake from the repository root and Compose from `modules/ontology/`. For Python development, use `modules/ontology/apps/api/`, which contains the worker, examples, migrations and OpenAPI schema. The [web client](apps/web/README.md) lives alongside two independent Python packages. Applications use the [application SDK](apps/sdk/application/README.md) to read data. FDEs use the [management SDK](apps/sdk/management/) to [configure and run pipelines](../../docs/development/ontology-sdk-and-mcp.md).
 
 ## Shipyard and the application shell
 
@@ -14,7 +14,7 @@ For a working lineage graph with source nodes, run the [connected factory demo](
 
 ## Installation boundary
 
-Each deployment supplies one registry, a dedicated PostgreSQL ledger and an Iceberg catalog or warehouse with its own credentials. Shipyard binds each product to the right Ontology service. The service URL determines the installation. Within that installation a pipeline version identifies a publication, and object type plus reference identifies an object. The browser, SDK and API have no environment selector.
+Each deployment supplies one registry, a dedicated PostgreSQL ledger and an Iceberg catalog or warehouse with its own credentials. Shipyard binds each product to the right Ontology service. The service URL determines the installation. Within that installation a pipeline version identifies a publication, and object type plus reference identifies an object. The browser and application SDK use one installation. The [management SDK and VS Code server](../../tools/mcp/README.md) select one named target per session. See [the pipeline workflow](../../docs/development/ontology-sdk-and-mcp.md) for a complete example.
 
 The default [Factory registry](apps/api/examples/registry.yaml) supplies the ERP model used by Shipyard and the shell. [Fleet](apps/api/examples/registry.fleet.yaml) and [Manufacturer](apps/api/examples/registry.manufacturer.yaml) are independent examples. Use separate Compose projects, storage and ports for them. Do not repoint an existing ledger at a different deployment.
 
@@ -102,13 +102,14 @@ Use this stack in a trusted development environment only. It has a development d
 
 ## Read publications from a product
 
-Use the [Python SDK](apps/sdk/README.md) or the HTTP API. The SDK ships separately from the mapping runtime. The [dashboard and Explorer example](apps/sdk/README.md#one-dashboard-and-a-follow-up-analysis) uses the seeded fleet publication. Keep the demo running while trying it.
+Use the [Python SDK](apps/sdk/application/README.md) or the HTTP API. The SDK ships separately from the mapping runtime. The [dashboard and Explorer example](apps/sdk/application/README.md#one-dashboard-and-a-follow-up-analysis) requires an application Contract that provides the seeded publication. Use the same base URL and registration UUID that the deployment supplies to `Ontology()` to verify scoped access over HTTP.
 
 ```sh
-curl -fsS http://127.0.0.1:8010/ontology/publications
+base="${ONTOLOGY_URL:?}/applications/${ONTOLOGY_APPLICATION_ID:?}/ontology/publications"
+curl -fsS "$base"
 curl -fsS -H 'Content-Type: application/json' \
   -d '{"group_by":["site"],"aggregates":{"checks":{"op":"sum","field":"failed_checks"}}}' \
-  http://127.0.0.1:8010/ontology/publications/failures_by_site@1/query
+  "$base/failures_by_site@1/query"
 ```
 
 Products query Ontology on demand. A successful refresh already materializes a validated Iceberg output. The API reads that snapshot and releases its PostgreSQL connection before scanning. A product can retain the run ID with its own transactional state. No synchronization worker or product-side replica is needed.
@@ -125,7 +126,7 @@ Products query Ontology on demand. A successful refresh already materializes a v
 
 Registrar checks the stable registration ID before forwarding a change. A provided choice records a fingerprint of the output schema and its mapping to an object or link. Send the resource's `definition` from discovery to check for changes on save. Older or changed definitions require review. Row refreshes preserve the selection.
 
-Products use `/applications/{application_id}/ontology` as the prefix for publication discovery, query, batch, extract, object types, object reads, relationships, link types and traversal. The [client](apps/sdk/README.md) appends `/ontology` itself. Missing or empty Contracts return empty lists. Direct reads of omitted resources return 404, including pinned reads. A Contract lookup outage returns 503. Changes apply to the next request. The installation-wide routes remain available to the editor. Authentication, user identity and service identity are deferred.
+Products use `/applications/{application_id}/ontology` as the prefix for publication discovery, query, batch, extract, object types, object reads, relationships, link types and traversal. The [client](apps/sdk/application/README.md) appends `/ontology` itself. Missing or empty Contracts return empty lists. Direct reads of omitted resources return 404, including pinned reads. A Contract lookup outage returns 503. Changes apply to the next request. The installation-wide routes remain available to the editor. Authentication, user identity and service identity are deferred.
 
 ### Named application inputs
 
@@ -170,7 +171,7 @@ Pipeline authoring, schema inference and lineage work even with an empty runtime
 2. Inspect `GET /ontology/pipelines`, `/ontology/object-types`, `/ontology/runtimes`, `/ontology/sources` and `/ontology/sources/{table}`. Runtime configuration checks the installed client and endpoint setting. The worker connects to the endpoint during execution.
 3. Send a JSON equivalent of [a binding](apps/api/examples/fleet.yaml) to `POST /ontology/bindings/validate`. This checks schema and types and reports missing optional inputs. The worker checks actual keys, references and lookup cardinality during the refresh. A missing optional order source means the count is unavailable.
 4. Submit the same document to `POST /ontology/bindings` for an immutable ID. Send `{"binding_id":1,"request_id":"<UUID>"}` to `POST /ontology/runs`. Use the actual binding ID and one fresh UUID per intended request. Reuse the UUID when retrying a lost response. Conflicting reuse returns HTTP 409.
-5. Inspect `GET /ontology/runs/{id}` for status, attempts, input snapshots, error, runtime and output. `GET /ontology/runs/{id}/rows` reads a successful result. Snapshot IDs are decimal strings on the wire. Use the latest successful refresh at `GET /ontology/publications/{pipeline}`. POST to its `/query` path for typed selection and aggregation. Pass `run_id` to pin historical reads. Check `truncated` on JSON results, use `/batch` for charts sharing a run, and `/extract` for [bounded Arrow results](apps/sdk/README.md#http-contract).
+5. Inspect `GET /ontology/runs/{id}` for status, attempts, input snapshots, error, runtime and output. `GET /ontology/runs/{id}/rows` reads a successful result. Snapshot IDs are decimal strings on the wire. Use the latest successful refresh at `GET /ontology/publications/{pipeline}`. POST to its `/query` path for typed selection and aggregation. Pass `run_id` to pin historical reads. Check `truncated` on JSON results, use `/batch` for charts sharing a run, and `/extract` for [bounded Arrow results](apps/sdk/application/README.md#http-contract).
 6. POST to `/ontology/runs/{id}/cancel` to prevent publication. The running engine may finish its candidate. POST to `/ontology/runs/{id}/replay` with a new `request_id` and optionally a different `runtime`. Replays retain the original inputs and never replace the current publication. Keep the versioned pipeline installed for replay.
 
 A mapped object type uses a published pipeline that supplies a stable string reference and label. [Inspection](apps/api/examples/observations.yaml) requires an `Inspectable@1` subject. The installed link selects the concrete target. A lookup follows the latest valid publication of each object type. Use run-specific data for historical analysis. The navigation endpoint does not guarantee an atomic revision across different pipelines.
@@ -179,7 +180,7 @@ A mapped object type uses a published pipeline that supplies a stable string ref
 
 A **link type** names a relationship and the roles used to follow it in both directions. A **link** is one pair of object references. The [factory example](docs/links.md) derives a many-to-many relationship between production lots and gauges from inspection records. It also supports the existing single-reference relationship between an inspection and a lot.
 
-Use `GET /ontology/link-types` for discovery and `GET /ontology/objects/{type}/{ref}/links/{role}` for a page of related objects. See [Python traversal](apps/sdk/README.md#follow-a-link) and [the read-only graphs](apps/web/README.md#verify-the-mappings).
+Use `GET /ontology/link-types` for discovery and `GET /ontology/objects/{type}/{ref}/links/{role}` for a page of related objects. See [Python traversal](apps/sdk/application/README.md#follow-a-link) and [the read-only graphs](apps/web/README.md#verify-the-mappings).
 
 ## Review a mapping before publication
 

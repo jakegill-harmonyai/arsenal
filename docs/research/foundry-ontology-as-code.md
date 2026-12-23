@@ -26,7 +26,7 @@ Foundry separates the [Ontology Metadata Service and Object Set Service](https:/
 | --- | --- |
 | Manage definitions | An FDE will read the installed revision and submit changes through the API, management SDK or MCP. The spoke will validate the proposal and retain the review history. |
 | Store metadata | PostgreSQL will hold the customer's versioned definitions and bindings in relational tables. An ontology revision identifies what a `ProductionLot` means and which pipelines supply it. |
-| Query data | Applications use the [Ontology HTTP API](../architecture/ontology.md#http-between-products-and-ontology) for object lookup, link traversal and dataset queries. The [Python client](../../modules/ontology/apps/sdk/README.md) wraps these requests. |
+| Query data | Applications use the [Ontology HTTP API](../architecture/ontology.md#http-between-products-and-ontology) for object lookup, link traversal and dataset queries. The [Python client](../../modules/ontology/apps/sdk/application/README.md) wraps these requests. |
 | Execute work | The [pipeline runtimes](../../modules/ontology/apps/api/src/ontology/engines.py) use DuckDB locally or Spark for distributed work. The [publication reader](../../modules/ontology/apps/api/src/services/ontology/publication/reader.py) also uses DuckDB internally for aggregation and ordering linked references. Applications choose the operation and leave engine selection to Ontology. |
 | Store records | Iceberg holds raw and published rows. A refresh can change the row for `LOT-0042` without changing the definition of `ProductionLot`. |
 

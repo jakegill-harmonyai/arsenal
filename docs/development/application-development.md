@@ -32,7 +32,7 @@ flowchart TD
 | 5. Ingestion | The FDE configures an approved source, sync and pipeline. | Reuse the [existing connector](../../modules/ontology/docs/connectors.md#configure-sql-reads) to trace a record to a publication. |
 | 6. Consumption | The FDE provides the dataset through the consuming application's own Contract. | Reuse [input mapping](input-mapping.md) and check that a refresh counts the record once. |
 
-See the [case study](../research/application-development.md) and [steps 1–3 plan](application-registration.md). The proposed next step is to help the FDE verify which data the running application can read through its registration.
+See the [case study](../research/application-development.md) and [steps 1–3 plan](application-registration.md). The [Stage 4 SDK and MCP plan](ontology-sdk-and-mcp.md) takes the shift exception example below through a pipeline, a reviewed Contract and a working chart in Analytics.
 
 ## Project initialization and repository structure
 
@@ -64,7 +64,7 @@ Shipyard continues to deliver platform services. It has no role in the applicati
 
 | When | Work to consider |
 | --- | --- |
-| After an FDE can build a useful workflow | Improve the repeated development steps and decide which helpers merit an SDK |
+| After an FDE can build a useful workflow | Use feedback from the workflow to refine the SDK and editor tools |
 | Once live customer implementations need ongoing care | Customer maintenance, formal requirements validation, fork lineage and product-engineer review of upstream fixes |
 | Once a working application is worth sharing | Product engineering packages and publishes a reusable solution. A second FDE can then discover it, inspect its requirements and adopt or fork it through Marketplace. |
 
