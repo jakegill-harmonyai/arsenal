@@ -1,0 +1,5 @@
+pipeline: gauges@1
+sources:
+  readings:
+    table: raw.erp_results
+    columns: {reading_id: reading_no, gauge_id: gauge_id, instrument: instrument_type}

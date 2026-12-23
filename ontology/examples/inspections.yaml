@@ -1,0 +1,40 @@
+# Count each failed check once even when it has several open orders
+
+name: failures_by_site
+version: 1
+engines: [duckdb, spark]
+inputs:
+  inspections:
+    key: [inspection_id]
+    fields: {inspection_id: string, completed_at: instant, site: string}
+  checks:
+    key: [result_id]
+    fields: {result_id: string, inspection_id: string, passed: boolean}
+    references: {inspections: [inspection_id]}
+  orders:
+    optional: true
+    key: [order_id]
+    fields: {order_id: string, result_id: string, is_open: boolean}
+    references: {checks: [result_id]}
+query: |
+  WITH open_work AS (
+    SELECT DISTINCT result_id FROM orders WHERE is_open
+  ), failures AS (
+    SELECT c.inspection_id, count(*) AS failed, count(w.result_id) AS with_work
+    FROM checks c LEFT JOIN open_work w ON c.result_id = w.result_id
+    WHERE c.passed = FALSE GROUP BY c.inspection_id
+  )
+  SELECT i.site, count(f.inspection_id) AS failed_inspections,
+         CAST(coalesce(sum(f.failed), 0) AS BIGINT) AS failed_checks,
+         CASE WHEN a.orders THEN CAST(coalesce(sum(f.with_work), 0) AS BIGINT) END AS checks_with_open_work
+  FROM inspections i CROSS JOIN availability a
+  LEFT JOIN failures f ON i.inspection_id = f.inspection_id
+  GROUP BY i.site, a.orders
+output:
+  key: [site]
+  fields: {site: string, failed_inspections: int, failed_checks: int, checks_with_open_work: int}
+  nullable: [checks_with_open_work]
+measures:
+  failed_inspections: {grain: inspections, unit: inspections, description: Inspections with at least one failed check}
+  failed_checks: {grain: checks, unit: checks, description: Individual failed checks}
+  checks_with_open_work: {grain: checks, unit: checks, description: Failed checks with at least one open order}

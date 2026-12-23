@@ -1,0 +1,8 @@
+pipeline: lot_gauges@1
+sources:
+  inspections:
+    table: raw.erp_inspections
+    columns: {inspection_id: inspection_no, lot_id: lot_no}
+  readings:
+    table: raw.erp_results
+    columns: {reading_id: reading_no, inspection_id: inspection_no, gauge_id: gauge_id}

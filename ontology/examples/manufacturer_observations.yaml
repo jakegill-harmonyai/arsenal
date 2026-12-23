@@ -1,0 +1,14 @@
+# The batch assignment links each quality inspection to a production lot
+
+pipeline: observations@1
+sources:
+  inspections:
+    table: raw.quality_log
+    columns: {inspection_id: inspection, completed_at: recorded_at}
+    lookups:
+      - table: raw.batch_inspections
+        match: {inspection: inspection}
+        columns: {subject_ref: lot}
+  subjects:
+    table: raw.batches
+    columns: {ref: lot_ref}

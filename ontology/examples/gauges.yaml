@@ -1,0 +1,13 @@
+name: gauges
+version: 1
+interface: Gauge@1
+engines: [duckdb, spark]
+inputs:
+  readings:
+    key: [reading_id]
+    fields: {reading_id: string, gauge_id: string, instrument: string}
+query: |
+  SELECT DISTINCT gauge_id AS ref, gauge_id AS label, instrument FROM readings
+output:
+  key: [ref]
+  fields: {ref: string, label: string, instrument: string}

@@ -1,0 +1,21 @@
+# Every inspection must reference a known subject
+
+name: observations
+version: 1
+interface: Inspection@1
+relationships:
+  subject: {field: subject_ref, interface: Inspectable@1}
+engines: [duckdb, spark]
+inputs:
+  inspections:
+    key: [inspection_id]
+    fields: {inspection_id: string, subject_ref: string, completed_at: instant}
+    references: {subjects: [subject_ref]}
+  subjects:
+    key: [ref]
+    fields: {ref: string}
+query: |
+  SELECT inspection_id AS ref, inspection_id AS label, subject_ref, completed_at FROM inspections
+output:
+  key: [ref]
+  fields: {ref: string, label: string, subject_ref: string, completed_at: instant}

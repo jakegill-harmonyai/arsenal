@@ -1,0 +1,6 @@
+pipeline_definitions: [inspections.yaml, subjects.yaml, observations.yaml]
+runtimes: runtimes.yaml
+tables: [raw.quality_log, raw.measurements, raw.batches, raw.batch_inspections]
+types:
+  ProductionBatch: {pipeline: subjects@1}
+  Inspection: {pipeline: observations@1, targets: {subject: ProductionBatch}, inverses: {subject: inspections}}

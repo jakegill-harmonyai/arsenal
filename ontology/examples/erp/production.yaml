@@ -1,0 +1,5 @@
+pipeline: production_plan@1
+sources:
+  orders:
+    table: raw.erp_production_orders
+    columns: {order_id: order_no, part: part, division: division, cell: cell_no, scheduled_at: scheduled_at, planned_units: units}

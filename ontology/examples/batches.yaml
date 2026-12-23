@@ -1,0 +1,7 @@
+# Production batches supply the manufacturer's inspectable subjects
+
+pipeline: subjects@1
+sources:
+  subjects:
+    table: raw.batches
+    columns: {ref: lot_ref, label: lot_label}

@@ -1,0 +1,9 @@
+*
+!pyproject.toml
+!uv.lock
+!src/
+!migrations/
+!examples/
+**/__pycache__/
+**/*.pyc
+**/.env*

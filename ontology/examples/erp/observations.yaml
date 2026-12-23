@@ -1,0 +1,8 @@
+pipeline: observations@1
+sources:
+  inspections:
+    table: raw.erp_inspections
+    columns: {inspection_id: inspection_no, subject_ref: lot_no, completed_at: inspected_at}
+  subjects:
+    table: raw.erp_lots
+    columns: {ref: lot_no}

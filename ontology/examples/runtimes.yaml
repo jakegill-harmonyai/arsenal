@@ -1,0 +1,11 @@
+# Compute choices for pipelines that support DuckDB or Spark Connect
+
+default: local
+installed:
+  local:
+    engine: duckdb
+    threads: 2
+  distributed:
+    engine: spark
+    catalog: local
+    endpoint_env: SPARK_REMOTE

@@ -1,0 +1,18 @@
+# Attribute each inspection to the depot responsible at completion
+
+pipeline: failures_by_site@1
+sources:
+  inspections:
+    table: raw.inspections
+    columns: {inspection_id: id, completed_at: finished_at}
+    lookups:
+      - table: raw.depots
+        match: {fleet_id: fleet_id, vehicle: vehicle}
+        effective: {at: finished_at, start: assigned_at, end: released_at}
+        columns: {site: depot}
+  checks:
+    table: raw.checks
+    columns: {result_id: id, inspection_id: inspection_id, passed: passed}
+  orders:
+    table: raw.work_orders
+    columns: {order_id: id, result_id: check_id, is_open: is_open}

@@ -1,0 +1,6 @@
+pipeline_definitions: [inspections.yaml, subjects.yaml, observations.yaml]
+runtimes: runtimes.yaml
+tables: [raw.inspections, raw.checks, raw.work_orders, raw.depots, raw.vehicles]
+types:
+  Vehicle: {pipeline: subjects@1}
+  Inspection: {pipeline: observations@1, targets: {subject: Vehicle}, inverses: {subject: inspections}}

@@ -1,0 +1,10 @@
+# Fleet inspections link to vehicles by their recorded vehicle reference
+
+pipeline: observations@1
+sources:
+  inspections:
+    table: raw.inspections
+    columns: {inspection_id: id, subject_ref: vehicle, completed_at: finished_at}
+  subjects:
+    table: raw.vehicles
+    columns: {ref: vehicle_ref}

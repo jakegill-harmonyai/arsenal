@@ -1,0 +1,10 @@
+# The plant comes from the quality log and open work remains unknown
+
+pipeline: failures_by_site@1
+sources:
+  inspections:
+    table: raw.quality_log
+    columns: {inspection_id: inspection, completed_at: recorded_at, site: plant}
+  checks:
+    table: raw.measurements
+    columns: {result_id: reading, inspection_id: inspection, passed: within_tolerance}

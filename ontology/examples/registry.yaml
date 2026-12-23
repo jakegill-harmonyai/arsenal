@@ -1,0 +1,16 @@
+pipeline_definitions: [inspections.yaml, subjects.yaml, observations.yaml, production_plan.yaml, gauges.yaml, lot_gauges.yaml]
+runtimes: runtimes.yaml
+tables: [raw.erp_inspections, raw.erp_results, raw.erp_work_orders, raw.erp_cells, raw.erp_lots, raw.erp_production_orders]
+types:
+  ProductionLot: {pipeline: subjects@1}
+  Inspection: {pipeline: observations@1, targets: {subject: ProductionLot}, inverses: {subject: inspections}}
+  Gauge: {pipeline: gauges@1}
+links:
+  InspectedWith:
+    pipeline: lot_gauges@1
+    source: ProductionLot
+    target: Gauge
+    source_field: lot_ref
+    target_field: gauge_ref
+    forward: inspected_with
+    reverse: production_lots

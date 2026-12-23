@@ -1,0 +1,14 @@
+# Stable references and display labels for any inspectable subject
+
+name: subjects
+version: 1
+interface: Inspectable@1
+engines: [duckdb, spark]
+inputs:
+  subjects:
+    key: [ref]
+    fields: {ref: string, label: string}
+query: SELECT ref, label FROM subjects
+output:
+  key: [ref]
+  fields: {ref: string, label: string}

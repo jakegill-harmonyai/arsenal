@@ -1,0 +1,14 @@
+name: production_plan
+version: 1
+engines: [duckdb, spark]
+inputs:
+  orders:
+    key: [order_id]
+    fields: {order_id: string, part: string, division: string, cell: string, scheduled_at: instant, planned_units: int}
+query: |
+  SELECT order_id, part, division, cell, scheduled_at, planned_units FROM orders
+output:
+  key: [order_id]
+  fields: {order_id: string, part: string, division: string, cell: string, scheduled_at: instant, planned_units: int}
+measures:
+  planned_units: {grain: orders, unit: units, description: Units scheduled for production on the order}

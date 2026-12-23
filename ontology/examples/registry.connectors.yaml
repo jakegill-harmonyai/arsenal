@@ -1,0 +1,23 @@
+# Use a separate ledger and warehouse for this example.
+pipeline_definitions: [inspections.yaml, subjects.yaml, observations.yaml]
+runtimes: runtimes.yaml
+tables: []
+connections:
+  erp:
+    connector: postgresql
+    url_env: ERP_READ_URL
+    schema_name: public
+    resources:
+      orders: production_orders
+      lots: production_lots
+  local:
+    connector: sqlite
+    url_env: LOCAL_READ_URL
+    resources:
+      orders: production_orders
+  uploads:
+    connector: files
+    resources:
+      inspections: {format: csv}
+      checks: {format: parquet}
+      shifts: {format: xlsx, sheet: Shifts}

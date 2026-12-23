@@ -1,0 +1,17 @@
+name: lot_gauges
+version: 1
+engines: [duckdb, spark]
+inputs:
+  inspections:
+    key: [inspection_id]
+    fields: {inspection_id: string, lot_id: string}
+  readings:
+    key: [reading_id]
+    fields: {reading_id: string, inspection_id: string, gauge_id: string}
+    references: {inspections: [inspection_id]}
+query: |
+  SELECT DISTINCT i.lot_id AS lot_ref, r.gauge_id AS gauge_ref
+  FROM inspections i JOIN readings r ON i.inspection_id = r.inspection_id
+output:
+  key: [lot_ref, gauge_ref]
+  fields: {lot_ref: string, gauge_ref: string}

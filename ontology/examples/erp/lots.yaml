@@ -1,0 +1,5 @@
+pipeline: subjects@1
+sources:
+  subjects:
+    table: raw.erp_lots
+    columns: {ref: lot_no, label: lot_label}

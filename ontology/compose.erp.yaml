@@ -1,0 +1,38 @@
+# Local fixture only. The connector has read access to a separate, unexposed ERP database.
+x-erp: &erp
+  ONTOLOGY_REGISTRY: examples/registry.erp.yaml
+  ERP_READ_URL: postgresql://erp_reader:development@erp:5432/factory
+
+services:
+  api:
+    environment: *erp
+  worker:
+    environment: *erp
+  erp:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: factory
+      POSTGRES_PASSWORD: development
+    volumes:
+      - erp:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d factory"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  seed:
+    profiles: [demo]
+    image: ${COMPOSE_PROJECT_NAME}-service:local
+    command: ["python", "-m", "examples.erp.connected"]
+    environment:
+      ERP_DEMO_URL: postgresql://postgres:development@erp:5432/factory
+    depends_on:
+      erp:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      worker:
+        condition: service_started
+
+volumes:
+  erp:

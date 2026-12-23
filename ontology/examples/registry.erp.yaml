@@ -1,0 +1,32 @@
+pipeline_definitions: [inspections.yaml, subjects.yaml, observations.yaml, production_plan.yaml, gauges.yaml, lot_gauges.yaml]
+runtimes: runtimes.yaml
+tables: []
+connections:
+  factory_erp:
+    connector: postgresql
+    url_env: ERP_READ_URL
+    schema_name: public
+    resources:
+      production_orders: production_orders
+      lots: lots
+      cells: cells
+      inspections: inspections
+      work_orders: work_orders
+  quality_exports:
+    connector: files
+    resources:
+      inspection_results: {format: csv}
+      shifts: {format: xlsx, sheet: Shifts}
+types:
+  ProductionLot: {pipeline: subjects@1}
+  Inspection: {pipeline: observations@1, targets: {subject: ProductionLot}, inverses: {subject: inspections}}
+  Gauge: {pipeline: gauges@1}
+links:
+  InspectedWith:
+    pipeline: lot_gauges@1
+    source: ProductionLot
+    target: Gauge
+    source_field: lot_ref
+    target_field: gauge_ref
+    forward: inspected_with
+    reverse: production_lots

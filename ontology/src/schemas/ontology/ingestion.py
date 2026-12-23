@@ -1,0 +1,153 @@
+"""The public ingestion contract includes names and capabilities. Credentials stay local."""
+
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ontology.connectors import FileFormat, FileResource
+from ontology.model import Model, Name, Snapshot
+from src.models.ontology.model import OntologySync, OntologySyncRun
+from src.models.ontology.registry import OntologyRunStatus
+from src.schemas.ontology.catalog import SnapshotRead
+
+
+class ConnectorRead(BaseModel):
+    name: str
+    version: int = 1
+    delivery: Literal["pull", "upload"]
+    formats: list[FileFormat] = Field(default_factory=list)
+
+
+class ConnectionRead(BaseModel):
+    name: str
+    connector: str
+    resources: list[str]
+
+
+class ResourceRead(BaseModel):
+    name: str
+    format: FileFormat | None = None
+    sheet: str | None = None
+    fields: dict[str, str] | None = None
+
+
+class SyncWrite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Name
+    connection: Name
+    resource: Name
+    destination: Annotated[str, Field(pattern=r"^raw\.[a-z][a-z0-9_]{0,62}$")]
+    interval_seconds: int | None = Field(default=None, ge=60, le=31536000, strict=True)
+    mode: Literal["replace"] = "replace"
+
+
+class SyncRunWrite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    request_id: UUID
+
+
+class SyncRunRead(BaseModel):
+    id: int
+    sync: str
+    request_id: UUID
+    status: OntologyRunStatus
+    attempt: int
+    file_sha256: str | None
+    file_name: str | None
+    file_size: int | None
+    output: SnapshotRead | None
+    row_count: int | None
+    error: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+    @classmethod
+    def from_run(cls, run: OntologySyncRun, name: str) -> "SyncRunRead":
+        return cls(
+            id=run.id,
+            sync=name,
+            request_id=run.request_id,
+            status=run.status,
+            attempt=run.attempt,
+            file_sha256=run.digest,
+            file_name=run.file_name,
+            file_size=run.file_size,
+            output=SnapshotRead.to_snapshot_read(Snapshot.model_validate(run.output)) if run.output else None,
+            row_count=run.row_count,
+            error=run.error,
+            created_at=run.created_at,
+            started_at=run.started_at,
+            finished_at=run.finished_at,
+        )
+
+
+class SyncRead(SyncWrite):
+    connector: str
+    next_due: datetime | None
+    checkpoint: SnapshotRead | None
+    installed: bool
+    format: FileFormat | None
+    sheet: str | None
+    latest_run: SyncRunRead | None
+    last_success_at: datetime | None = None
+
+    @classmethod
+    def from_sync(
+        cls, sync: OntologySync, run: OntologySyncRun | None = None, installed: bool = True, last_success_at: datetime | None = None
+    ) -> "SyncRead":
+        resource = sync.definition["resources"][sync.resource]
+        return cls(
+            installed=installed,
+            last_success_at=last_success_at,
+            format=resource["format"] if isinstance(resource, dict) else None,
+            sheet=resource.get("sheet") if isinstance(resource, dict) else None,
+            latest_run=SyncRunRead.from_run(run, sync.name) if run else None,
+            name=sync.name,
+            connection=sync.connection,
+            resource=sync.resource,
+            destination=sync.destination,
+            connector=sync.definition["connector"],
+            interval_seconds=sync.interval_seconds,
+            next_due=sync.next_due,
+            checkpoint=SnapshotRead.to_snapshot_read(Snapshot.model_validate(sync.checkpoint)) if sync.checkpoint else None,
+        )
+
+
+class ConnectionWrite(BaseModel, extra="forbid"):
+    """Omit profile for file uploads. SQL connections require an installed profile."""
+
+    name: Name
+    profile: Name | None = None
+
+
+class ProfileRead(BaseModel):
+    name: Name
+    connector: str
+
+
+class FileWrite(FileResource):
+    name: Name
+    expected_version: int = Field(default=0, ge=0)
+
+
+class RelationWrite(Model):
+    name: Name
+    relation: str = Field(min_length=1, max_length=256)
+    expected_version: int = Field(default=0, ge=0)
+
+
+class ManagedResource(BaseModel):
+    name: str
+    version: int
+    retired: bool
+    format: FileFormat | None = None
+    sheet: str | None = None
+    relation: str | None = None
+
+
+class ManagedConnection(ConnectionWrite):
+    version: int
+    resources: list[ManagedResource]

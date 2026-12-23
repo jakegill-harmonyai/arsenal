@@ -1,0 +1,7 @@
+# Fleet vehicles supply the reference and label required by the subject interface
+
+pipeline: subjects@1
+sources:
+  subjects:
+    table: raw.vehicles
+    columns: {ref: vehicle_ref, label: fleet_number}

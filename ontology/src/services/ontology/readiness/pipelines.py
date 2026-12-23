@@ -1,0 +1,185 @@
+"""Assess published snapshots separately from attempts to replace them."""
+
+from datetime import datetime
+from graphlib import TopologicalSorter
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ontology.model import PipelineDefinition, Snapshot
+from src.lib.installation import Installation
+from src.models.ontology.model import OntologyBinding, OntologyRun, OntologySyncRun
+from src.models.ontology.registry import OntologyRunKind as Kind
+from src.models.ontology.registry import OntologyRunStatus as Status
+from src.schemas.ontology.catalog import SnapshotRead
+from src.schemas.ontology.readiness import PipelineReadiness, PublishedRun, RefreshAttempt, SourceDelivery, State
+from src.schemas.ontology.refresh import RefreshPolicyStatus
+from src.services.ontology.refresh.planner import SourceState
+
+
+def worst(states: list[State]) -> State:
+    for state in ("unavailable", "stale", "degraded"):
+        if state in states:
+            return state
+    return "ready"
+
+
+def latest_refreshes(session: Session, catalog: str) -> dict[str, RefreshAttempt]:
+    """Validation and replay cannot displace the last actual refresh attempt."""
+    query = (
+        select(
+            OntologyBinding.pipeline,
+            OntologyRun.id.label("run_id"),
+            OntologyRun.binding_id,
+            OntologyRun.status,
+            OntologyRun.created_at,
+            OntologyRun.finished_at,
+            OntologyRun.retry_at,
+        )
+        .join(OntologyRun.binding)
+        .where(OntologyRun.catalog == catalog, OntologyBinding.catalog == catalog, OntologyRun.kind == Kind.REFRESH)
+        .distinct(OntologyBinding.pipeline)
+        .order_by(OntologyBinding.pipeline, OntologyRun.id.desc())
+    )
+    return {row.pipeline: RefreshAttempt.model_validate(row, from_attributes=True) for row in session.execute(query)}
+
+
+def delivery_times(
+    session: Session, catalog: str, runs: dict[str, OntologyRun], sources: dict[str, SourceState]
+) -> dict[tuple[str, str, int], datetime]:
+    """Only look up historical deliveries for pins that have fallen behind the checkpoint."""
+    times = {}
+    older = {}
+    for run in runs.values():
+        for table, pin in run.inputs.items():
+            if table.startswith("link:"):
+                continue
+            key = (table, pin["uuid"], pin["snapshot_id"])
+            source = sources.get(table)
+            if source and source.checkpoint and source.checkpoint.model_dump() == pin and source.last_success:
+                times[key] = source.last_success
+            elif not source or source.sync:
+                older[key] = pin
+    if older:
+        query = select(OntologySyncRun.output, OntologySyncRun.finished_at).where(
+            OntologySyncRun.catalog == catalog, OntologySyncRun.status == Status.SUCCEEDED, OntologySyncRun.output.in_(older.values())
+        )
+        for output, finished in session.execute(query):
+            times[output["table"], output["uuid"], output["snapshot_id"]] = finished
+    return times
+
+
+def _delivery(pin: Snapshot, source: SourceState | None, delivered: datetime | None, limit: int | None, now: datetime) -> SourceDelivery:
+    age = max(0, (now - delivered).total_seconds()) if delivered else None
+    if age is None:
+        freshness = "unknown"
+    elif limit is None:
+        freshness = "unlimited"
+    else:
+        freshness = "expired" if age > limit else "current"
+    checkpoint = source.checkpoint if source else None
+    blocker = None
+    if not source:
+        blocker = "uninstalled_source"
+    elif source.blocker:
+        if source.blocker.reason != "static_source":
+            blocker = source.blocker.reason
+    elif not checkpoint:
+        blocker = "missing_checkpoint"
+    return SourceDelivery(
+        snapshot=SnapshotRead.to_snapshot_read(pin),
+        delivered_at=delivered,
+        age_seconds=age,
+        max_age_seconds=limit,
+        connection=source.connection if source else None,
+        sync=source.sync if source else None,
+        last_completed_sync_run_id=source.last_completed_run_id if source else None,
+        last_success_at=source.last_success if source else None,
+        checkpoint=SnapshotRead.to_snapshot_read(checkpoint) if checkpoint else None,
+        advanced=checkpoint is not None and pin != checkpoint,
+        blocker=blocker,
+        freshness=freshness,
+    )
+
+
+def _state(
+    run: OntologyRun,
+    attempt: RefreshAttempt | None,
+    policy: RefreshPolicyStatus | None,
+    deliveries: dict[str, SourceDelivery],
+) -> State:
+    if any(d.max_age_seconds and d.freshness == "unknown" for d in deliveries.values()):
+        return "unavailable"
+    if any(d.freshness == "expired" for d in deliveries.values()):
+        return "stale"
+    if any(d.blocker or d.advanced for d in deliveries.values()):
+        return "degraded"
+    if attempt and attempt.run_id > run.id and (attempt.status in (Status.FAILED, Status.CANCELLED) or attempt.retry_at):
+        return "degraded"
+    if policy and policy.decision.state in ("blocked", "waiting", "ready"):
+        return "degraded"
+    return "ready"
+
+
+def assess_pipelines(
+    installation: Installation,
+    now: datetime,
+    runs: dict[str, OntologyRun],
+    attempts: dict[str, RefreshAttempt],
+    sources: dict[str, SourceState],
+    times: dict[tuple[str, str, int], datetime],
+    policies: dict[str, RefreshPolicyStatus],
+) -> dict[str, PipelineReadiness]:
+    """Propagate failures along publication dependencies, independent of refresh scheduling."""
+    names = (installation.pipeline_definitions.keys() - installation.retired) | runs.keys() | policies.keys() | attempts.keys()
+    endpoints = {name: installation.link_endpoints(name) for name in sorted(names)}
+    graph = {name: sorted(set(fields.values())) for name, fields in endpoints.items()}
+    reports = {}
+    for name in TopologicalSorter(graph).static_order():
+        run, policy, attempt = runs.get(name), policies.get(name), attempts.get(name)
+        publication = None
+        deliveries = {}
+        missing = []
+        changed = set()
+        definition_changed = False
+        state = "unavailable"
+        if run:
+            publication = PublishedRun(
+                run_id=run.id, binding_id=run.binding_id, snapshot_id=str(run.output["snapshot_id"]), finished_at=run.finished_at
+            )
+            definition = PipelineDefinition.model_validate(run.binding.pipeline_definition)
+            missing = sorted(key for key, item in definition.inputs.items() if item.optional and key not in run.binding.sources)
+            keys = installation.link_input_keys(name)
+            definition_changed = definition != installation.pipeline_definitions.get(name) or {k for k in run.inputs if k.startswith("link:")} != set(
+                keys.values()
+            )
+            for field, parent in endpoints[name].items():
+                if parent not in runs or runs[parent].output != run.inputs.get(keys[field]):
+                    changed.add(parent)
+            limits = policy.max_input_age_seconds if policy and policy.binding_id == run.binding_id else {}
+            for table, data in sorted(run.inputs.items()):
+                if table.startswith("link:"):
+                    continue
+                pin = Snapshot.model_validate(data)
+                delivered = times.get((table, pin.uuid, pin.snapshot_id))
+                deliveries[table] = _delivery(pin, sources.get(table), delivered, limits.get(table), now)
+            states = [_state(run, attempt, policy, deliveries), *(reports[parent].state for parent in graph[name])]
+            if definition_changed:
+                states.append("unavailable")
+            if changed:
+                states.append("stale")
+            if missing:
+                states.append("degraded")
+            state = worst(states)
+        reports[name] = PipelineReadiness(
+            state=state,
+            publication=publication,
+            latest_refresh=attempt,
+            policy_decision=policy.decision if policy else None,
+            sources=deliveries,
+            parents=graph[name],
+            changed_parents=sorted(changed),
+            missing_optional_inputs=missing,
+            definition_changed=definition_changed,
+        )
+    return reports

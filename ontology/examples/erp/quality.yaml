@@ -1,0 +1,16 @@
+pipeline: failures_by_site@1
+sources:
+  inspections:
+    table: raw.erp_inspections
+    columns: {inspection_id: inspection_no, completed_at: inspected_at}
+    lookups:
+      - table: raw.erp_cells
+        match: {division: division, cell_no: cell_no}
+        effective: {at: inspected_at, start: valid_from, end: valid_to}
+        columns: {site: plant}
+  checks:
+    table: raw.erp_results
+    columns: {result_id: reading_no, inspection_id: inspection_no, passed: in_spec}
+  orders:
+    table: raw.erp_work_orders
+    columns: {order_id: work_order, result_id: reading_no, is_open: outstanding}

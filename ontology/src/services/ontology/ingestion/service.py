@@ -1,0 +1,163 @@
+"""Register full refreshes, accept immutable files and queue idempotent sync runs."""
+
+import hashlib
+import os
+from tempfile import NamedTemporaryFile
+from typing import Annotated
+from uuid import UUID, uuid4
+
+from fastapi import Depends, HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from ontology.connectors import DRIVERS, FileConnection, SourceError, describe
+from src.lib.db.session import DbSession
+from src.lib.installation import Installation, InstallationDep
+from src.models.ontology.model import OntologySync, OntologySyncRun
+from src.models.ontology.population import ConnectionProfile
+from src.models.ontology.registry import OntologyRunStatus
+from src.schemas.ontology.ingestion import ConnectionRead, ConnectorRead, ResourceRead, SyncRead, SyncRunRead, SyncWrite
+
+from .inventory import definition, installed, sync_inventory
+
+
+class IngestionService:
+    def __init__(self, session: Session, installation: Installation):
+        self.session = session
+        self.installation = installation
+        self.catalog = installation.name
+
+    def get_connectors(self) -> list[ConnectorRead]:
+        return [
+            *(ConnectorRead(name=name, delivery="pull") for name in DRIVERS),
+            ConnectorRead(name="files", delivery="upload", formats=["csv", "xlsx", "parquet"]),
+        ]
+
+    def get_connections(self) -> list[ConnectionRead]:
+        return [
+            ConnectionRead(name=name, connector=config.connector, resources=list(config.resources))
+            for name, config in self.installation.connections.items()
+        ]
+
+    def get_resources(self, name: str) -> list[ResourceRead]:
+        config = self.installation.connections.get(name)
+        if config is None:
+            raise HTTPException(404, "Unknown connection")
+        if isinstance(config, FileConnection):
+            return [ResourceRead(name=key, **value.model_dump()) for key, value in config.resources.items()]
+        try:
+            return [ResourceRead(name=key, fields=describe(config, key)) for key in config.resources]
+        except SourceError as error:
+            raise HTTPException(409, str(error)) from None
+        except Exception:  # noqa: BLE001 - drivers may include credentials in their diagnostics
+            raise HTTPException(409, "Cannot inspect the approved SQL resources") from None
+
+    def get_syncs(self) -> list[SyncRead]:
+        return [
+            SyncRead.from_sync(sync, run, installed(self.installation, sync), last_success)
+            for sync, run, last_success in self.session.execute(sync_inventory(self.catalog))
+        ]
+
+    def append_sync(self, body: SyncWrite) -> SyncRead:
+        managed = self.session.get(ConnectionProfile, (self.catalog, body.connection), with_for_update=True)
+        if managed and managed.version != self.installation.connection_versions.get(body.connection):
+            raise HTTPException(409, "Resource changed. Reload the connection before creating the sync.")
+        config = self.installation.connections.get(body.connection)
+        if config is None or body.resource not in config.resources:
+            raise HTTPException(404, "Unknown connection or resource")
+        if isinstance(config, FileConnection) and body.interval_seconds is not None:
+            raise HTTPException(422, "Files refresh on upload")
+        if body.destination in self.installation.tables or self.installation.catalog.table_exists(body.destination):
+            raise HTTPException(409, "Destination already exists")
+        row = self.session.scalar(
+            insert(OntologySync)
+            .values(
+                **body.model_dump(exclude={"mode"}),
+                catalog=self.catalog,
+                owner=uuid4(),
+                definition=definition(config, body.resource),
+                next_due=func.now() if body.interval_seconds else None,
+            )
+            .on_conflict_do_nothing()
+            .returning(OntologySync)
+        )
+        if row is None:
+            raise HTTPException(409, "Sync name or destination already registered")
+        result = SyncRead.from_sync(row)
+        self.session.commit()
+        return result
+
+    def append_run(
+        self, name: str, request_id: UUID, data: bytes | bytearray | None = None, filename: str | None = None
+    ) -> SyncRunRead:
+        sync = self.session.scalar(select(OntologySync).where(OntologySync.catalog == self.catalog, OntologySync.name == name))
+        if sync is None:
+            raise HTTPException(404, "Unknown sync")
+        if not installed(self.installation, sync):
+            raise HTTPException(409, "The installed resource changed")
+        if (data is not None) != isinstance(self.installation.connections[sync.connection], FileConnection):
+            raise HTTPException(422, "File syncs require an upload and SQL syncs require a run request")
+        digest = hashlib.sha256(data).hexdigest() if data is not None else None
+        # A display label only. Storage and retries are always keyed by the digest.
+        label = (filename or "").replace("\\", "/").split("/")[-1].strip()
+        run = self.session.scalar(
+            insert(OntologySyncRun)
+            .values(
+                catalog=self.catalog,
+                sync_id=sync.id,
+                request_id=request_id,
+                digest=digest,
+                file_name=label if data is not None and label.isprintable() and label not in ("", ".", "..") else None,
+                file_size=len(data) if data is not None else None,
+                status=OntologyRunStatus.QUEUED,
+            )
+            .on_conflict_do_nothing()
+            .returning(OntologySyncRun)
+        )
+        if run is None:
+            run = self.session.scalar(
+                select(OntologySyncRun).where(OntologySyncRun.catalog == self.catalog, OntologySyncRun.request_id == request_id)
+            )
+            if run is None:
+                raise HTTPException(409, "A refresh is already active for this sync")
+            if run.sync_id != sync.id or run.digest != digest:
+                raise HTTPException(409, "Request ID already used for a different refresh")
+        elif data is not None:
+            directory = self.installation.uploads / sync.owner.hex
+            directory.mkdir(parents=True, exist_ok=True)
+            with NamedTemporaryFile(dir=directory, delete=False) as file:
+                try:
+                    file.write(data)
+                    file.flush()
+                    os.fsync(file.fileno())
+                    os.replace(file.name, directory / digest)
+                finally:
+                    if os.path.exists(file.name):
+                        os.unlink(file.name)
+        result = SyncRunRead.from_run(run, name)
+        self.session.commit()
+        return result
+
+    def get_runs(self, sync: str | None, before: int | None, limit: int) -> list[SyncRunRead]:
+        query = select(OntologySyncRun, OntologySync.name).join(OntologySync).where(OntologySyncRun.catalog == self.catalog)
+        if sync is not None:
+            query = query.where(OntologySync.name == sync)
+        if before is not None:
+            query = query.where(OntologySyncRun.id < before)
+        return [SyncRunRead.from_run(row, name) for row, name in self.session.execute(query.order_by(OntologySyncRun.id.desc()).limit(limit))]
+
+    def get_run(self, run_id: int) -> SyncRunRead:
+        row = self.session.execute(
+            select(OntologySyncRun, OntologySync.name).join(OntologySync).where(OntologySyncRun.catalog == self.catalog, OntologySyncRun.id == run_id)
+        ).one_or_none()
+        if not row:
+            raise HTTPException(404, "Unknown sync run")
+        return SyncRunRead.from_run(*row)
+
+
+def get_ingestion_service(session: DbSession, installation: InstallationDep) -> IngestionService:
+    return IngestionService(session, installation)
+
+
+IngestionServiceDep = Annotated[IngestionService, Depends(get_ingestion_service)]
