@@ -27,6 +27,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "inspect"
         }
       },
       "post": {
@@ -66,6 +69,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "write"
         }
       }
     },
@@ -109,6 +115,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "inspect"
         }
       },
       "put": {
@@ -160,6 +169,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "write"
         }
       }
     },
@@ -211,6 +223,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "inspect"
         }
       },
       "put": {
@@ -263,6 +278,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "write"
         }
       }
     },
@@ -317,6 +335,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "check"
         }
       }
     },
@@ -380,6 +401,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "check"
         }
       }
     },
@@ -405,6 +429,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "inspect"
         }
       }
     },
@@ -446,6 +473,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "check"
         }
       }
     },
@@ -471,6 +501,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "inspect"
         }
       }
     },
@@ -512,6 +545,9 @@
               }
             }
           }
+        },
+        "x-mcp": {
+          "access": "check"
         }
       }
     }

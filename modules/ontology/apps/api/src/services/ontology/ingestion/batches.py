@@ -5,7 +5,6 @@ import json
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
-from fastmcp.dependencies import Depends as Inject
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -169,4 +168,4 @@ def get_batch_service(session: DbSession, installation: InstallationDep) -> Batc
     return BatchService(session, installation)
 
 
-BatchServiceDep = Annotated[BatchService, Depends(get_batch_service), Inject(get_batch_service)]
+BatchServiceDep = Annotated[BatchService, Depends(get_batch_service)]

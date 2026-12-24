@@ -14,7 +14,7 @@ For a working lineage graph with source nodes, run the [connected factory demo](
 
 ## Installation boundary
 
-Each deployment supplies one registry, a dedicated PostgreSQL ledger and an Iceberg catalog or warehouse with its own credentials. Shipyard binds each product to the right Ontology service. The service URL determines the installation. Within that installation a pipeline version identifies a publication, and object type plus reference identifies an object. The browser and application SDK use one installation. The [management SDK and VS Code server](../../tools/mcp/README.md) select one named target per session. See [the pipeline workflow](../../docs/development/ontology-sdk-and-mcp.md) for a complete example.
+Each deployment supplies one registry, a dedicated PostgreSQL ledger and an Iceberg catalog or warehouse with its own credentials. Shipyard binds each product to the right Ontology service. The service URL determines the installation. Within that installation a pipeline version identifies a publication, and object type plus reference identifies an object. The browser and application SDK use one installation. The [management SDK and hosted MCP server](../../modules/mcp/README.md) select one named target per session. See [the pipeline workflow](../../docs/development/ontology-sdk-and-mcp.md) for a complete example.
 
 The default [Factory registry](apps/api/examples/registry.yaml) supplies the ERP model used by Shipyard and the shell. [Fleet](apps/api/examples/registry.fleet.yaml) and [Manufacturer](apps/api/examples/registry.manufacturer.yaml) are independent examples. Use separate Compose projects, storage and ports for them. Do not repoint an existing ledger at a different deployment.
 

@@ -12,7 +12,7 @@ The [ontology](../../docs/architecture/ontology.md#datasets-and-the-ontology) de
 
 The [two read-only views](apps/web/README.md) follow this distinction. The Properties count includes each field of a registered object type, including its reference and label. Foreign keys can supply links. Join table columns and standalone dataset columns stay out of this count. The factory has nine object fields, two link types and two standalone datasets with ten columns and four measures.
 
-Ontology and Pipelines show lineage, data previews and run history. Both views remain read-only. FDEs submit changes through the backend API from their preferred editor. The [management SDK and MCP tools](../../tools/mcp/README.md) use that same API for definitions, file delivery, sync registration, mapping drafts, bindings, execution and publication.
+Ontology and Pipelines show lineage, data previews and run history. Both views remain read-only. FDEs submit changes through the backend API from their preferred editor. The [management SDK and MCP tools](../../modules/mcp/README.md) use that same API for definitions, sync registration, mapping drafts, bindings, execution and publication.
 
 The current runtime reads mapped Iceberg sources. A future dataset may combine published objects or links with additional sources. That requires pinning the upstream publications as inputs and preserving their lineage. Today a product can already consume a published dataset through the semantic catalog without creating an object type.
 

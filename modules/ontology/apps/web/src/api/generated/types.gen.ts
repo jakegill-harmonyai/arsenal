@@ -5114,6 +5114,40 @@ export type GetOntologyChangeResponses = {
 
 export type GetOntologyChangeResponse = GetOntologyChangeResponses[keyof GetOntologyChangeResponses];
 
+export type InspectApplicationData = {
+    body?: never;
+    path: {
+        /**
+         * Application Id
+         */
+        application_id: string;
+    };
+    query?: never;
+    url: '/ontology/management/applications/{application_id}/inspection';
+};
+
+export type InspectApplicationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InspectApplicationError = InspectApplicationErrors[keyof InspectApplicationErrors];
+
+export type InspectApplicationResponses = {
+    /**
+     * Response Inspect Application
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type InspectApplicationResponse = InspectApplicationResponses[keyof InspectApplicationResponses];
+
 export type GetObjectTypesData = {
     body?: never;
     path?: never;

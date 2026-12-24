@@ -33,7 +33,7 @@ class Installation(Manifest):
     @field_validator("basePath")
     @classmethod
     def reject_reserved(cls, path: str) -> str:
-        if path in {"/shell", "/products", "/healthz", "/readyz"}:
+        if path in {"/shell", "/products", "/healthz", "/readyz", "/mcp"}:
             raise ValueError(f"reserved base path {path}")
         return path
 

@@ -2,12 +2,10 @@
 
 import os
 from collections.abc import Iterator
-from contextlib import contextmanager
 from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
-from fastmcp.dependencies import Depends as Inject
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
@@ -27,7 +25,7 @@ def get_session() -> Iterator[Session]:
         yield session
 
 
-DbSession = Annotated[Session, Depends(get_session), Inject(contextmanager(get_session))]
+DbSession = Annotated[Session, Depends(get_session)]
 
 
 def release_db_connection(session: Session) -> None:

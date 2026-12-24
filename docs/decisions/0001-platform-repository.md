@@ -4,7 +4,7 @@ Accepted for the initial platform source tree.
 
 ## Decision
 
-Maintain Shell, Ontology and Registrar in one repository. Ship the three modules as [one Shipyard application](../../deploy/application.yaml). Each retains its build, toolchain, versioned images and data ownership. Shipyard has its own repository. Products and customer forks can be developed and released independently.
+Maintain Shell, Ontology, Registrar and MCP in one repository. Ship the four modules as [one Shipyard application](../../deploy/application.yaml). Each retains its build, toolchain, versioned images and data ownership. Shipyard has its own repository. Products and customer forks can be developed and released independently.
 
 Platform engineers own the interfaces that let developers host applications, describe data needs, bind local resources and query published data. A single change can update an interface, its clients, documentation and a compatibility test. A shared commit does not require a simultaneous rollout.
 
@@ -17,6 +17,7 @@ The repository groups platform code under `modules/`. Each module groups its Pyt
 - **Shell** consumes release manifests, mounts trusted frontends and forwards requests. The hosted web builds consume only the public `modules/shell/apps/sdk/` directory from Shell. Domain routes and data selection stay in the application.
 - **Ontology** manages versioned definitions, pipelines, publications and the authoritative Contract. Products access it through application-scoped HTTP calls. The Python SDK is an optional client.
 - **Registrar** owns registrations. It evaluates and saves Contracts through Ontology's HTTP interface. It must work without importing the Ontology Python implementation or opening its database.
+- **[MCP](../../modules/mcp/README.md)** calls the generated management clients over HTTP. Hand-written domain modules register tools explicitly. Tests check those tools against each service's OpenAPI access declarations. The workspace exposes a single editor endpoint.
 - **Applications** own customer workflows and transactions. An application can contribute facts through an approved source. An independently maintained product can serve as a test consumer without becoming a build prerequisite for the platform.
 
 For a new named input feature, change Ontology's public schema and test its behavior. Update the editor's wire models and generated types when needed. Check the oldest supported server and client, account for optional fields, then publish the required dependency range. A new data type alone should leave Shell untouched. For incompatible releases, support the existing interface during migration or reject the unsupported pairing explicitly.
@@ -39,7 +40,7 @@ The [customer application layout](../development/customer-applications.md) descr
 
 ## Source provenance
 
-The initial source snapshot contains Shell, Ontology and Registrar. It also carries forward the relevant platform design and research from Shipyard and a read-only catalog verification script from the products checkout. The original repositories retain their Git histories. The following local revisions identify the inputs before restructuring.
+The initial source snapshot contains Shell, Ontology, Registrar and MCP. It also carries forward the relevant platform design and research from Shipyard and a read-only catalog verification script from the products checkout. The original repositories retain their Git histories. The following local revisions identify the inputs before restructuring.
 
 | Source | Revision |
 | --- | --- |

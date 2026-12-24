@@ -1,9 +1,8 @@
-"""Disposable integration only. Cross the SDK/MCP boundary through a real stdio process."""
+"""Disposable integration only. Cross the SDK/MCP boundary through the workspace HTTP endpoint."""
 
 import asyncio
 import os
 import subprocess
-import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -11,8 +10,8 @@ from uuid import uuid4
 import httpx
 from industrialize.ontology.management import Conflict, Management
 from industrialize.ontology.sdk import Ontology
-from mcp import ClientSession, StdioServerParameters, types
-from mcp.client.stdio import stdio_client
+from mcp import ClientSession, types
+from mcp.client.streamable_http import streamable_http_client
 
 SOURCE = 'exception_no,state,shift_code\nE1,open,A\nE2," open ",A\nE3,resolved,B\n'
 COLUMNS = {"exception_id": "exception_no", "status": "state"}
@@ -65,29 +64,22 @@ async def exercise(folder):
     config.write_text(
         f'[targets.dev-local]\nontology="{url}"\nregistrar="{root}/registrar/api"\n'
     )
-    server = StdioServerParameters(
-        command=sys.executable,
-        args=[
-            "-m",
-            "industrialize.mcp",
-            "--target",
-            "dev-local",
-            "--config",
-            str(config),
-            "--write",
-            "--file",
-            str(csv),
-        ],
-    )
+    endpoint = f"http://127.0.0.1:{port}/mcp"
+    async with httpx.AsyncClient() as http:
+        for service in ("ontology", "registrar"):
+            reply = await http.post(f"{root}/{service}/api/mcp/", json={})
+            assert reply.status_code == 404, reply.text
+        forbidden = await http.post(endpoint, headers={"Origin": "https://unknown.example"}, json={})
+        assert forbidden.status_code == 403, forbidden.text
     approved = False
 
     async def consent(ctx, params):
-        assert "dev-local" in params.message and root in params.message
+        assert "dev-local" in params.message and "—" in params.message
         return types.ElicitResult(action="accept", content={"approve": approved})
 
     async with (
-        stdio_client(server) as streams,
-        ClientSession(*streams, elicitation_callback=consent) as session,
+        streamable_http_client(endpoint) as (reader, writer, _),
+        ClientSession(reader, writer, elicitation_callback=consent) as session,
     ):
         await session.initialize()
         tools = {tool.name for tool in (await session.list_tools()).tools}
@@ -105,7 +97,7 @@ async def exercise(folder):
             assert reply.structuredContent["target"] == "dev-local"
             return reply.structuredContent["result"]
 
-        assert (await call("inspect_workspace"))["ontology"] == url
+        assert await call("inspect_workspace") == {"name": "dev-local", "writes": True}
         denied = await session.call_tool("create_pipeline_draft", {"body": SPEC})
         assert denied.isError and "Declined" in denied.content[0].text
         approved = True
@@ -126,13 +118,8 @@ async def exercise(folder):
                     "destination": "raw.shift_exceptions",
                 }
             )
-            receipt = await call(
-                "upload_sync_file",
-                file=csv.name,
-                request_id=str(uuid4()),
-                name="tickets",
-            )
-            first = admin.wait_sync(receipt["id"])
+            receipt = admin.upload("tickets", csv, request_id=uuid4())
+            first = admin.wait_sync(receipt.id)
             assert first.status == "succeeded" and first.row_count == 3, first.error
             print("Source snapshot", first.output.snapshot_id, flush=True)
             source = await call("get_source", table="raw.shift_exceptions")

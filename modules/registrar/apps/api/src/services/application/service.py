@@ -4,7 +4,6 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, HTTPException
-from fastmcp.dependencies import Depends as Inject
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -65,4 +64,4 @@ def get_application_service(session: DbSession) -> ApplicationService:
     return ApplicationService(session)
 
 
-ApplicationServiceDep = Annotated[ApplicationService, Depends(get_application_service), Inject(get_application_service)]
+ApplicationServiceDep = Annotated[ApplicationService, Depends(get_application_service)]

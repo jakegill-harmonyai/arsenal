@@ -9,7 +9,6 @@ from src.lib.db.pagination import Page
 from src.models.ontology.registry import OntologyRunStatus
 from src.routes.ontology import ingestion, management
 from src.routes.ontology.arrow import EXTRACT_RESPONSES, arrow_response
-from src.lib.mcp import check_tool, inspect_tool, write_tool
 from src.schemas.ontology.binding import BindingPreviewRead, BindingPreviewWrite, BindingRead, BindingValidationRead, BindingWrite
 from src.schemas.ontology.catalog import LinkType, ObjectType, PipelineDefinition, RuntimeRead, SourceRead
 from src.schemas.ontology.contract import ContractRead, ContractWrite, PublishedResource
@@ -83,86 +82,73 @@ def save_contract(application_id: UUID, body: ContractWrite, service: ContractSe
     return service.save(application_id, body)
 
 
-@router.get("/sources")
-@inspect_tool
+@router.get("/sources", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_sources(catalog_service: CatalogServiceDep) -> list[str]:
     return catalog_service.get_sources()
 
 
-@router.get("/sources/{table}", response_model_exclude_unset=True)
-@inspect_tool
+@router.get("/sources/{table}", response_model_exclude_unset=True, openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_source(table: str, catalog_service: CatalogServiceDep, preview_limit: Annotated[int | None, Query(ge=1, le=25)] = None) -> SourceRead:
     """Include a sample of all source columns only when a preview limit is requested."""
     return catalog_service.get_source(table, preview_limit)
 
 
-@router.get("/pipelines")
-@inspect_tool
+@router.get("/pipelines", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_pipelines(catalog_service: CatalogServiceDep) -> list[PipelineDefinition]:
     return catalog_service.get_pipelines()
 
 
-@router.get("/runtimes")
-@inspect_tool
+@router.get("/runtimes", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_runtimes(catalog_service: CatalogServiceDep) -> list[RuntimeRead]:
     return catalog_service.get_runtimes()
 
 
-@router.post("/bindings/validate")
-@check_tool
+@router.post("/bindings/validate", openapi_extra={"x-mcp": {"access": "check"}})
 def get_binding_validation(body: BindingWrite, binding_service: BindingServiceDep) -> BindingValidationRead:
     return binding_service.get_binding_validation(body)
 
 
-@router.post("/bindings/preview")
-@check_tool
+@router.post("/bindings/preview", openapi_extra={"x-mcp": {"access": "check"}})
 def get_binding_preview(body: BindingPreviewWrite, binding_service: BindingServiceDep) -> BindingPreviewRead:
     return binding_service.query_binding_preview(body)
 
 
-@router.post("/bindings", status_code=201)
-@write_tool
+@router.post("/bindings", status_code=201, openapi_extra={"x-mcp": {"access": "write"}})
 def append_binding(body: BindingWrite, binding_service: BindingServiceDep) -> BindingRead:
     return binding_service.append_binding(body)
 
 
-@router.get("/bindings")
-@inspect_tool
+@router.get("/bindings", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_bindings(
     binding_service: BindingServiceDep, pipeline: str | None = None, limit: Limit = 50, cursor: str | None = None
 ) -> Page[BindingRead]:
     return binding_service.get_bindings(pipeline, limit, cursor)
 
 
-@router.get("/bindings/{binding_id}")
-@inspect_tool
+@router.get("/bindings/{binding_id}", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_binding(binding_id: int, binding_service: BindingServiceDep) -> BindingRead:
     return binding_service.get_binding(binding_id)
 
 
-@router.post("/refresh-policies/preview")
-@check_tool
+@router.post("/refresh-policies/preview", openapi_extra={"x-mcp": {"access": "check"}})
 def preview_refresh_policy(body: RefreshPreview, service: RefreshServiceDep) -> list[RefreshDecision]:
     """Explain committed or hypothetical input changes without registering policies or submitting runs."""
     return service.preview(body)
 
 
-@router.get("/refresh-policies")
-@inspect_tool
+@router.get("/refresh-policies", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_refresh_policies(service: RefreshPolicyServiceDep) -> list[RefreshPolicyStatus]:
     """Read configured selections and live readiness. Unconfigured pipelines are manual."""
     return service.get_policies()
 
 
-@router.put("/refresh-policies/{pipeline}")
-@write_tool
+@router.put("/refresh-policies/{pipeline}", openapi_extra={"x-mcp": {"access": "write"}})
 def amend_refresh_policy(pipeline: PipelineID, body: RefreshPolicyWrite, service: RefreshPolicyServiceDep) -> RefreshPolicyStatus:
     """Select, pause or resume a binding. Workers with on-change execution enabled submit eligible refreshes."""
     return service.amend_policy(pipeline, body)
 
 
-@router.get("/refresh-decisions")
-@inspect_tool
+@router.get("/refresh-decisions", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_refresh_decisions(
     service: RefreshPolicyServiceDep, pipeline: PipelineID | None = None, limit: Limit = 50, cursor: str | None = None
 ) -> Page[RefreshDecisionRead]:
@@ -170,14 +156,12 @@ def get_refresh_decisions(
     return service.get_decisions(pipeline, limit, cursor)
 
 
-@router.post("/runs", status_code=202)
-@write_tool
+@router.post("/runs", status_code=202, openapi_extra={"x-mcp": {"access": "write"}})
 def append_run(body: RunWrite, run_service: RunServiceDep) -> RunDetailRead:
     return run_service.append_run(body)
 
 
-@router.get("/runs")
-@inspect_tool
+@router.get("/runs", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_runs(
     run_service: RunServiceDep,
     pipeline: str | None = None,
@@ -188,32 +172,27 @@ def get_runs(
     return run_service.get_runs(pipeline, status, limit, cursor)
 
 
-@router.get("/runs/{run_id}")
-@inspect_tool
+@router.get("/runs/{run_id}", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_run(run_id: int, run_service: RunServiceDep) -> RunDetailRead:
     return run_service.get_run(run_id)
 
 
-@router.post("/runs/{run_id}/replay", status_code=202)
-@write_tool
+@router.post("/runs/{run_id}/replay", status_code=202, openapi_extra={"x-mcp": {"access": "write"}})
 def append_replay(run_id: int, body: ReplayWrite, run_service: RunServiceDep) -> RunDetailRead:
     return run_service.append_replay(run_id, body)
 
 
-@router.post("/runs/{run_id}/cancel")
-@write_tool
+@router.post("/runs/{run_id}/cancel", openapi_extra={"x-mcp": {"access": "write"}})
 def amend_run_cancelled(run_id: int, run_service: RunServiceDep) -> RunDetailRead:
     return run_service.amend_run_cancelled(run_id)
 
 
-@router.get("/runs/{run_id}/rows")
-@inspect_tool
+@router.get("/runs/{run_id}/rows", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_run_rows(run_id: int, publication_service: PublicationServiceDep, limit: Limit = 50) -> RowsRead:
     return publication_service.get_run_rows(run_id, limit)
 
 
-@router.get("/runs/{run_id}/steps/{step}/rows")
-@inspect_tool
+@router.get("/runs/{run_id}/steps/{step}/rows", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_step_rows(run_id: int, step: str, run_service: RunServiceDep, limit: Annotated[int, Query(ge=1, le=25)] = 25) -> RowsRead:
     return run_service.get_step_rows(run_id, step, limit)
 
@@ -223,8 +202,7 @@ def get_datasets(publication_service: PublicationServiceDep) -> list[DatasetRead
     return publication_service.get_datasets()
 
 
-@router.get("/publications/{pipeline}")
-@inspect_tool
+@router.get("/publications/{pipeline}", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_publication(pipeline: str, publication_service: PublicationServiceDep) -> RunDetailRead:
     return publication_service.get_publication(pipeline)
 
@@ -271,13 +249,11 @@ def get_linked_objects(
     return publication_service.get_linked_objects(object_type, ref, role, limit, cursor)
 
 
-@router.get("/drafts/{pipeline}")
-@inspect_tool
+@router.get("/drafts/{pipeline}", openapi_extra={"x-mcp": {"access": "inspect"}})
 def get_draft(pipeline: str, draft_service: DraftServiceDep) -> DraftRead:
     return draft_service.query_draft(pipeline)
 
 
-@router.put("/drafts/{pipeline}")
-@write_tool
+@router.put("/drafts/{pipeline}", openapi_extra={"x-mcp": {"access": "write"}})
 def save_draft(pipeline: str, body: DraftWrite, draft_service: DraftServiceDep) -> DraftRead:
     return draft_service.upsert_draft(pipeline, body)

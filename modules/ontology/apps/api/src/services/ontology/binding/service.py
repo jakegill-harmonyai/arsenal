@@ -4,7 +4,6 @@ import json
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
-from fastmcp.dependencies import Depends as Inject
 from pyiceberg.exceptions import NoSuchTableError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -123,4 +122,4 @@ def get_binding_service(db_session: DbSession, catalog: CatalogServiceDep) -> Bi
     return BindingService(db_session, catalog)
 
 
-BindingServiceDep = Annotated[BindingService, Depends(get_binding_service), Inject(get_binding_service)]
+BindingServiceDep = Annotated[BindingService, Depends(get_binding_service)]

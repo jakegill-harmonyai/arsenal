@@ -1,14 +1,7 @@
 """Read published data selected for one registered application."""
 
-from typing import Annotated
-from uuid import UUID
+from fastapi import APIRouter, Depends, Response
 
-from fastapi import APIRouter, Depends, Request, Response
-from fastmcp.dependencies import Depends as Inject
-from fastmcp.server.dependencies import get_http_request
-
-from src.lib.db.session import DbSession
-from src.lib.mcp import inspect_tool
 from src.lib.db.pagination import Page
 from src.routes.ontology.arrow import EXTRACT_RESPONSES, arrow_response
 from src.routes.ontology.router import Limit, reject_obsolete_scope
@@ -16,7 +9,7 @@ from src.schemas.ontology.catalog import LinkType, ObjectType
 from src.schemas.ontology.inputs import CapabilityStatus
 from src.schemas.ontology.publication import DatasetRead, PublicationBatch, PublicationExtract, PublicationQuery
 from src.schemas.ontology.run import ObjectRead, RowsRead
-from src.services.ontology.contract.view import ContractViewDep, get_contract_view
+from src.services.ontology.contract.view import ContractViewDep
 
 router = APIRouter(prefix="/applications/{application_id}/ontology", tags=["applications"], dependencies=[Depends(reject_obsolete_scope)])
 
@@ -83,9 +76,3 @@ def get_input_links(
     alias: str, ref: str, view: ContractViewDep, reverse: bool = False, limit: Limit = 50, cursor: str | None = None
 ) -> Page[ObjectRead]:
     return view.get_input_links(alias, ref, reverse, limit, cursor)
-
-
-@inspect_tool
-def inspect_application(application_id: UUID, session: DbSession, request: Annotated[Request, Inject(get_http_request)]) -> dict:
-    """Inspect datasets, objects, links and capability status in one consistent Contract view."""
-    return get_contract_view(application_id, session, request).inspect()

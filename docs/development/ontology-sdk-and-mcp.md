@@ -2,23 +2,23 @@
 
 An FDE opens a customer workspace, uses the Python management SDK and MCP to publish a new dataset, and makes it available to one registered application. A user builds a chart in the existing Analytics picker. The next source delivery updates the chart without an application release, a platform restart or a customer-specific adapter.
 
-Start with [the editor setup](../../tools/mcp/README.md) and [the shift exception workflow](application-development.md#how-an-application-transaction-surfaces). Use `make test-developer` to run the [Python and MCP handoff](../../tests/integration/verify-developer.py) and [chart checks](../../tests/integration/verify-chart.mjs) on a disposable installation. The test uses synthetic data and an isolated PostgreSQL view. It records the IDs and source snapshot in its output and removes the test installation when finished.
+Start with [the editor setup](../../modules/mcp/README.md) and [the shift exception workflow](application-development.md#how-an-application-transaction-surfaces). Use `make test-developer` to run the [Python and MCP handoff](../../tests/integration/verify-developer.py) and [chart checks](../../tests/integration/verify-chart.mjs) on a disposable installation. The test uses synthetic data and an isolated PostgreSQL view. It records the IDs and source snapshot in its output and removes the test installation when finished.
 
 ## What we have
 
 - The [Ontology API](../../modules/ontology/apps/api/openapi.json) already supports source registration, syncs, typed pipeline drafts, bindings, runs, publications and model changes. The [population tests](../../modules/ontology/apps/api/tests/api/test_population.py) publish a standalone report on an empty model.
 - [Registrar](../../modules/registrar/README.md) registers each application instance. An FDE reviews and saves its Contract through Registrar. Ontology validates, stores and applies that Contract on each application read.
 - Analytics and Explorer consume the [application SDK](../../modules/ontology/apps/sdk/application/README.md) from a versioned wheel in each product build. They discover selected publications without a sibling SDK checkout. The client also supports [named inputs](input-mapping.md), projected objects and links.
-- The [generator](../../tools/clients/generate.py) reads both checked-in OpenAPI documents. Run `make generate-clients` after contract changes. `make test-clients` checks generation, installs the two SDKs separately and exercises all three packages together.
-- The [management client](../../modules/ontology/apps/sdk/management/src/industrialize/ontology/management/client.py) exposes the service operations through `admin.ontology` and `admin.registrar`. The [FastMCP editor bridge](../../tools/mcp/src/industrialize/mcp/__init__.py) discovers the tools from both APIs and filters them by target and write mode. VS Code starts in inspection mode.
+- The [generator](../../tools/clients/generate.py) reads both checked-in OpenAPI documents. Run `make generate-clients` after contract changes. `make test-clients` checks generation, installs both SDKs separately and checks the hosted tool surface.
+- The [management client](../../modules/ontology/apps/sdk/management/src/industrialize/ontology/management/client.py) exposes the service operations through `admin.ontology` and `admin.registrar`. The [hosted FastMCP server](../../modules/mcp/apps/api/src/server.py) exposes explicitly marked operations through the same generated clients.
 - The staging comparison reports differences in the managed plan and the objects, links, interfaces, value types and units it uses. It does not transfer instance IDs or apply changes. Validate new drafts and bindings against the target installation. The [staging tests](../../tests/developer/test_staging.py) use simulated endpoints.
 
-## Three Python packages
+## Two SDKs and a hosted interface
 
 | Distribution | Import | Responsibility |
 | --- | --- | --- |
 | `industrialize-ontology-management` | `industrialize.ontology.management` | FDE scripts discover resources, deliver files, write definitions and mappings, run pipelines and review changes. |
-| `industrialize-mcp` | `industrialize.mcp` | VS Code stdio bridge for the two FastMCP services. Handle local files, cross-target comparison and human approval. |
+| `industrialize-mcp` | Workspace `/mcp` | Shipyard deploys this server. Editors connect over Streamable HTTP and review each write. |
 | `industrialize-ontology-sdk` | `industrialize.ontology.sdk` | Read-only application client. Discover provided resources, resolve named inputs and read committed results inside the application's Contract. |
 
 Use a shared `industrialize` namespace and independently versioned wheels. Generate the transport and request/response types from each service's checked-in OpenAPI document. Split operations by audience. Keep management methods and MCP dependencies out of the application wheel. Wrap generated calls with a small public Python interface for pagination, typed errors, polling and publication pins. Exercise binary uploads and Arrow responses against the actual API.
@@ -27,15 +27,15 @@ A script and an MCP tool must be able to resume the same draft or job by ID. The
 
 ## Where changes belong
 
-FastAPI and FastMCP share the same typed handlers on the spoke. The service owns every operation. For example, [pipeline draft handlers](../../modules/ontology/apps/api/src/routes/ontology/pipeline.py) call the [pipeline service](../../modules/ontology/apps/api/src/services/ontology/pipeline/service.py) with the same draft, version and review token over either transport. The editor discovers the actual input schema from FastMCP. The Python SDK uses OpenAPI.
+The [pipeline handlers](../../modules/ontology/apps/api/src/routes/ontology/pipeline.py) expose selected operations through OpenAPI. Each [hand-written pipeline tool](../../modules/mcp/apps/api/src/tools/ontology/pipelines.py) calls the typed management SDK. [Domain modules](../../modules/mcp/README.md#tool-layout) own tool names, descriptions and review prompts. Both paths reach the same [pipeline service](../../modules/ontology/apps/api/src/services/ontology/pipeline/service.py).
 
 Registrar's [Contract service](../../modules/registrar/apps/api/src/services/contract.py) prepares a complete dataset selection, checks revisions and asks Ontology to evaluate the proposed inputs. Both `review_dataset` and `review_contract` are previews. Saving is a separate revision-checked operation. Ontology's [Contract view](../../modules/ontology/apps/api/src/services/ontology/contract/view.py) resolves an application's visible resources and named inputs in a single database snapshot for `inspect_application`.
 
-Only a trusted development installation should enable `INDUSTRIALIZE_MCP_WRITES=1` on its APIs. The bridge requires `--write` and a positive response for each change. Direct clients of the services' `/mcp/` endpoints do not go through the editor's review. File tools read an explicitly selected local file once, confirm its digest and send those bytes through the existing binary HTTP endpoint.
+Enable `INDUSTRIALIZE_MCP_WRITES=1` on the MCP workload only in trusted development and staging. Each write requires interactive confirmation. Deliver files through the binary upload API or management SDK.
 
 ## One target per application instance
 
-The FDE configures named targets locally with the reachable Ontology and Registrar URLs. Start one MCP session for an explicit target. Show its name and endpoint on discovery and before each mutation. Changing target requires a new session and fresh review. Keep credentials and local configuration outside reusable repositories.
+Connect the editor to the selected workspace URL and call `inspect_workspace`. A different URL starts a new session. Only SDK scripts require a local target file. Keep credentials outside reusable repositories.
 
 | Target | Intended use |
 | --- | --- |
@@ -60,9 +60,9 @@ E3,resolved,B
 
 ### 1. Deliver and inspect the source
 
-In VS Code, inspect the target, existing connections, raw schemas, available runtimes and the Analytics registration. Use the management SDK to create or reuse a file connection, register a CSV resource and create a sync to `raw.shift_exceptions`. Upload the selected file with a request UUID, wait for the sync run and capture its checkpoint. Confirm the three columns through MCP. The upload tool takes an explicitly selected workspace file and returns a receipt. Transfer bytes directly to the upload API. Keep file contents out of prompts.
+In VS Code, inspect the target, existing connections, raw schemas, available runtimes and the Analytics registration. Use the management SDK to create or reuse a file connection, register a CSV resource and create a sync to `raw.shift_exceptions`. Upload the selected file with a request UUID, wait for the sync run and capture its checkpoint. Confirm the three columns through MCP. The SDK transfers bytes directly to the upload API. Keep file contents out of prompts.
 
-For an empty development target, save the CSV above as `exceptions.csv`. Configure the [target file](../../tools/mcp/targets.example.toml) before running the following script. If a resource already exists, inspect it before reusing it. Keep the upload UUID to reconcile an interrupted request.
+For an empty development target, save the CSV above as `exceptions.csv`. Copy the [target file](../../modules/ontology/apps/sdk/management/targets.example.toml) to `~/.config/industrialize/targets.toml` and confirm the URLs before running the following script. If a resource already exists, inspect it before reusing it. Keep the upload UUID to reconcile an interrupted request.
 
 ```python
 from pathlib import Path
@@ -181,7 +181,7 @@ Repeat against the [read-only PostgreSQL view](application-development.md#how-an
 | Sprint | Work and exit test |
 | --- | --- |
 | 4.1 · Clients | Generate scoped read, management and Registrar clients. Test wheel installation together and separately outside the checkout. Verify JSON, file upload, Arrow and error handling against a disposable spoke. |
-| 4.2 · VS Code | Configure a local MCP server over stdio for a named target. Inspect model, connections, schema, drafts, pipeline lineage, run history, readiness and application scope. Distinguish an unpublished result from an unassigned one. |
+| 4.2 · VS Code | Connect to the workspace MCP endpoint. Inspect model, connections, schema, drafts, pipeline lineage, run history, readiness and application scope. Distinguish an unpublished result from an unassigned one. |
 | 4.3 · Writes | Implement the source, pipeline, binding and execution workflow above in the management SDK. Expose the same operations in MCP. Resume Python work in VS Code and vice versa. Prove publication with a standalone dataset first. |
 | 4.4 · Applications | Register or find an instance, evaluate and save a reviewed Contract, and verify scoped access. Build the chart with today's Analytics adapter. Keep Explorer excluded. |
 | 4.5 · Application SDK | Migrate Analytics and Explorer from `shipyard-ontology-sdk` to the published namespace once. Preserve discovery, query, batch, Arrow, object and link behavior. Add named inputs. Remove sibling SDK build dependencies. Repeat the chart exercise with the released wheel and no dataset-specific code. |

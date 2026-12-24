@@ -3,8 +3,6 @@
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
-from fastmcp.dependencies import Depends as Inject
-from fastmcp.server.dependencies import get_http_request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -166,8 +164,8 @@ class PipelineService:
         return result
 
 
-def get_pipeline_service(session: DbSession, request: Annotated[Request, Inject(get_http_request)]):
+def get_pipeline_service(session: DbSession, request: Request):
     return PipelineService(session, request.app.state.installation)
 
 
-PipelineServiceDep = Annotated[PipelineService, Depends(get_pipeline_service), Inject(get_pipeline_service)]
+PipelineServiceDep = Annotated[PipelineService, Depends(get_pipeline_service)]

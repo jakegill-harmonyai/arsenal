@@ -6,7 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 unset PYTHONPATH
 python3 tools/clients/generate.py --check
-for package in modules/ontology/apps/sdk/{application,management} tools/mcp; do
+for package in modules/ontology/apps/sdk/{application,management}; do
   uv build --wheel --out-dir "$tmp/wheels" "$package"
 done
 for name in sdk management; do
@@ -16,8 +16,9 @@ for name in sdk management; do
 done
 uv venv --python '>=3.11' "$tmp/all"
 export DEVELOPER_PYTHON="$tmp/all/bin/python"
-uv pip install --python "$DEVELOPER_PYTHON" "$tmp/wheels/"*.whl pytest pyarrow
+uv pip install --python "$DEVELOPER_PYTHON" "$tmp/wheels/"*.whl pytest pyarrow "mcp>=1.30,<2"
 "$DEVELOPER_PYTHON" -I -m pytest -q tests/developer
+(cd modules/mcp/apps/api && uv run --locked pytest -q)
 if [[ ${1:-} == developer ]]; then
   bash tests/integration/run.sh developer
 fi

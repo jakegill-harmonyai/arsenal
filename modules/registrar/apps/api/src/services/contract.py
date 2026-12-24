@@ -6,7 +6,6 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, HTTPException
-from fastmcp.dependencies import Depends as Inject
 
 from src.schemas.contract import ContractRead, ContractResource, ContractReview, ContractWrite
 from src.services.application.service import ApplicationService, ApplicationServiceDep
@@ -79,4 +78,4 @@ def get_contract_service(applications: ApplicationServiceDep, ontology: Ontology
     return ContractService(applications, ontology)
 
 
-ContractServiceDep = Annotated[ContractService, Depends(get_contract_service), Inject(get_contract_service)]
+ContractServiceDep = Annotated[ContractService, Depends(get_contract_service)]

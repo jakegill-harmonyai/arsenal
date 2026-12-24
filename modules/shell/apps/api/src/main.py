@@ -17,6 +17,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, Response
 from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
+from yarl import URL
 
 from .activation import Local, discover, log
 from .documents import IMMUTABLE, Renderer, headers, product_file
@@ -43,6 +44,7 @@ async def lifespan(app: Starlette):
     state = app.state
     state.renderer = Renderer()
     state.products = None
+    state.mcp = URL(os.environ["SHELL_MCP_URL"]) if os.getenv("SHELL_MCP_URL") else None
     state.origins = {}
     managed = os.environ.get("SHELL_WORKSPACE")
     timeout = aiohttp.ClientTimeout(total=None, connect=10, sock_read=3600)
@@ -109,6 +111,9 @@ class Gateway:
         path = scope["path"]
         if "//" in path or "\\" in path or {".", ".."}.intersection(path.split("/")):
             response = Response(status_code=404, headers=headers())
+        elif request.scope.get("raw_path") == b"/mcp" and request.app.state.mcp:
+            await proxy(request, send, request.app.state.mcp, request.app.state.client)
+            return
         elif path.startswith("/products/") and (url := target(request, request.app.state.origins)):
             await proxy(request, send, url, request.app.state.client)
             return

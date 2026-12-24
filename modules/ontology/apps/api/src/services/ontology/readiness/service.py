@@ -3,8 +3,6 @@
 from typing import Annotated
 
 from fastapi import Depends, Request
-from fastmcp.dependencies import Depends as Inject
-from fastmcp.server.dependencies import get_http_request
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
@@ -169,8 +167,8 @@ class ReadinessService:
         )
 
 
-def get_readiness_service(session: DbSession, request: Annotated[Request, Inject(get_http_request)]) -> ReadinessService:
+def get_readiness_service(session: DbSession, request: Request) -> ReadinessService:
     return ReadinessService(session, request.app.state.installation)
 
 
-ReadinessServiceDep = Annotated[ReadinessService, Depends(get_readiness_service), Inject(get_readiness_service)]
+ReadinessServiceDep = Annotated[ReadinessService, Depends(get_readiness_service)]

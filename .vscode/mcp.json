@@ -1,9 +1,8 @@
 {
   "servers": {
     "industrialize": {
-      "type": "stdio",
-      "command": "${workspaceFolder}/tools/mcp/.venv/bin/industrialize-mcp",
-      "args": ["--target", "dev-local", "--config", "${workspaceFolder}/tools/mcp/targets.example.toml"]
+      "type": "http",
+      "url": "http://workspace.localhost:8080/mcp"
     }
   }
 }

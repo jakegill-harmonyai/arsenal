@@ -14,7 +14,7 @@ with Ontology() as ontology:
     print(ontology.inputs.capabilities())
 ```
 
-The [management client and MCP server](../../../../../tools/mcp/README.md) are separate development tools. For a named input, use the alias from the Contract with `ontology.inputs.get_object(alias, ref)`, `ontology.inputs.linked_objects(alias, ref, reverse=True)` or `ontology.inputs.publication(alias)`. For a service with explicit settings, `Ontology(base_url, application_id=registration_uuid)` and an already scoped base ending in `/applications/{uuid}` are also supported. An injected `httpx.Client` remains caller-owned.
+The [management client and MCP server](../../../../../modules/mcp/README.md) are separate development tools. For a named input, use the alias from the Contract with `ontology.inputs.get_object(alias, ref)`, `ontology.inputs.linked_objects(alias, ref, reverse=True)` or `ontology.inputs.publication(alias)`. For a service with explicit settings, `Ontology(base_url, application_id=registration_uuid)` and an already scoped base ending in `/applications/{uuid}` are also supported. An injected `httpx.Client` remains caller-owned.
 
 Use the `arrow` extra for extraction. Use the `analytics` extra for the optional [PostgreSQL adapter](src/industrialize/ontology/sdk/analytics.py). A request-scoped `PublicationSource` supplies a typed SQLAlchemy select. Bind its `parameter` to `records()` only at execution. This reads the complete pinned Arrow result once and leaves rows out of compiled SQL. Use the HTTP query operations directly for supported aggregations.
 

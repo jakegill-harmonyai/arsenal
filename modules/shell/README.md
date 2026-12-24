@@ -6,7 +6,9 @@ A customer workspace served by Starlette on Uvicorn. The React host renders navi
 
 [Startup](apps/api/src/main.py) loads the selected [release manifests](apps/api/src/activation.py). [Route resolution](apps/api/src/workspace.py) validates each pin, route and navigation target. [Jinja](apps/web/static/document.html) renders the workspace data, import map, styles and preloads into one [prepared document](apps/api/src/documents.py) per route. Each request selects the matching identity or gzip bytes. React mounts the active application in the browser. See the [host measurements](../../docs/research/shell-python.md#full-host-comparison).
 
-The [HTTP proxy](apps/api/src/proxy.py) forwards only registered `/products/<id>/assets/` and `/products/<id>/api/` paths. It streams both directions, passes through the original query and content encoding, and cancels upstream work on disconnect. The connection pool stores no user cookies. Product servers retain responsibility for downstream authentication, application errors and redirects.
+The [HTTP proxy](apps/api/src/proxy.py) forwards registered `/products/<id>/assets/` and `/products/<id>/api/` paths. It streams both directions, passes through the original query and content encoding, and cancels upstream work on disconnect. The connection pool stores no user cookies. Product servers retain responsibility for downstream authentication, application errors and redirects.
+
+Shell reserves `/mcp` for [Industrialize MCP](../mcp/README.md). When configured, `SHELL_MCP_URL` selects one fixed upstream for the exact path. Tool selection, review and HTTP calls to management services belong to the MCP workload.
 
 Run one worker per container. A Shipyard rollout supplies a complete workspace at startup. File mode supports `SIGHUP` in a single process. Multiple independent processes would each need a reload.
 

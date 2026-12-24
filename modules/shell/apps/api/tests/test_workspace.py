@@ -62,6 +62,7 @@ def test_bad_page(inputs, patch):
         {"basePath": "/products"},
         {"basePath": "/shell"},
         {"basePath": "/readyz"},
+        {"basePath": "/mcp"},
         {"navigation": [{"route": "missing", "label": "Title"}]},
         {"navigation": [{"route": "list", "label": "Title"}] * 2},
         {"version": "../other"},

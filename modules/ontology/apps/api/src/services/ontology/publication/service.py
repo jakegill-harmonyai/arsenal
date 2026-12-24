@@ -1,12 +1,11 @@
 '''Read validated snapshots and navigate installed object relationships.'''
 
 import json
-from collections.abc import Iterator
 from contextlib import contextmanager
+from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
-from fastmcp.dependencies import Depends as Inject
 from pyiceberg.exceptions import NoSuchTableError
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session, contains_eager
@@ -256,4 +255,4 @@ def get_publication_service(db_session: DbSession, catalog: CatalogServiceDep) -
     return PublicationService(db_session, catalog)
 
 
-PublicationServiceDep = Annotated[PublicationService, Depends(get_publication_service), Inject(get_publication_service)]
+PublicationServiceDep = Annotated[PublicationService, Depends(get_publication_service)]

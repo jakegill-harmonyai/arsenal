@@ -5,7 +5,6 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
-from fastmcp.dependencies import Depends as Inject
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
@@ -233,4 +232,4 @@ def get_refresh_service(session: DbSession, installation: InstallationDep, publi
     return RefreshService(session, installation, publications)
 
 
-RefreshServiceDep = Annotated[RefreshService, Depends(get_refresh_service), Inject(get_refresh_service)]
+RefreshServiceDep = Annotated[RefreshService, Depends(get_refresh_service)]

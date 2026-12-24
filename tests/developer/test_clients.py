@@ -1,16 +1,11 @@
-"""Exercise the public interfaces from the three installed wheels."""
+"""Exercise the public interfaces from the two installed SDK wheels."""
 
-import asyncio
 import json
 from types import SimpleNamespace as Record
 from uuid import uuid4
 
 import httpx
 import pytest
-from fastmcp import Client, FastMCP
-from fastmcp.exceptions import ToolError
-from industrialize.mcp import build_server, selected_files
-from industrialize.mcp.tools import read_selected
 from industrialize.ontology.management import (
     Conflict,
     InvalidRequest,
@@ -20,7 +15,6 @@ from industrialize.ontology.management import (
     wait_for,
 )
 from industrialize.ontology.sdk import Ontology
-from jsonschema import Draft202012Validator
 
 APP = str(uuid4())
 ROOT = "http://spoke.test"
@@ -176,71 +170,8 @@ def test_review_uses_registrar():
         assert admin.review_dataset(APP, "events@1")["diff"] == "review"
 
 
-def test_file_selection(tmp_path):
-    file = tmp_path / "share.csv"
-    file.write_bytes(b"private sample")
-    files = selected_files([file])
-    assert read_selected(files, file.name) == file.read_bytes()
-    with pytest.raises(ToolError):
-        read_selected(files, "../share.csv")
-    with pytest.raises(ValueError):
-        selected_files([file, file])
-    file.write_bytes(b"")
-    with pytest.raises(ToolError):
-        read_selected(files, file.name)
-
-
-def test_editor_discovers_only_allowed_service_tools(monkeypatch):
-    ontology, registrar = FastMCP("Ontology"), FastMCP("Registrar")
-    read = {"readOnlyHint": True}
-
-    @ontology.tool(meta={"access": "inspect"}, annotations=read)
-    def get_step_rows(step: str) -> list[str]:
-        return [step]
-
-    @ontology.tool(meta={"access": "check"}, annotations=read)
-    def validate_plan():
-        return {}
-
-    @registrar.tool(meta={"access": "write"})
-    def save_contract():
-        raise AssertionError("No changes expected")
-
-    @registrar.tool
-    def unclassified():
-        raise AssertionError("Unclassified tools must be hidden")
-
-    def connect(url, **options):
-        return Client(ontology if "/ontology/" in url else registrar, **options)
-
-    monkeypatch.setattr("industrialize.mcp.Client", connect)
-
-    async def check(environment, write, expected):
-        with Management(
-            Target(environment, ROOT + "/ontology", ROOT + "/registrar")
-        ) as admin:
-            server = await build_server(admin, write=write)
-            async with Client(server) as client:
-                tools = await client.list_tools()
-                assert {t.name for t in tools} == {
-                    "inspect_workspace",
-                    "get_step_rows",
-                } | expected
-                for tool in tools:
-                    Draft202012Validator.check_schema(tool.inputSchema)
-                reply = await client.call_tool("get_step_rows", {"step": "clean"})
-                assert reply.structured_content == {
-                    "target": environment,
-                    "operation": "get_step_rows",
-                    "result": ["clean"],
-                }
-
-    asyncio.run(check("dev-local", False, {"validate_plan"}))
-    asyncio.run(check("dev-local", True, {"validate_plan", "save_contract"}))
-    asyncio.run(check("production", False, set()))
+def test_production_sdk_is_inspection_only():
     with Management(Target("production", ROOT, ROOT)) as admin:
-        with pytest.raises(PermissionError):
-            asyncio.run(build_server(admin, write=True))
         with pytest.raises(PermissionError):
             admin.ontology.create_connection({"name": "files"})
         with pytest.raises(PermissionError):

@@ -1573,6 +1573,9 @@ class Client(Transport):
     def discard_ontology_change(self, body: ChangeVersion | dict[str, Any], *, change_id: int) -> ProposalRead:
         return self.request("POST", f'/ontology/management/changes/{segment(change_id)}/discard', {}, ProposalRead, body)
 
+    def inspect_application(self, *, application_id: str) -> dict[str, Any]:
+        return self.request("GET", f'/ontology/management/applications/{segment(application_id)}/inspection', {}, dict[str, Any])
+
     def get_object_types(self) -> dict[str, ObjectType]:
         return self.request("GET", '/ontology/object-types', {}, dict[str, ObjectType])
 

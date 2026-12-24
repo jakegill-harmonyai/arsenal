@@ -21,13 +21,28 @@ services:
   shell:
     build: ../../modules/shell
     environment:
+      SHELL_MCP_URL: http://mcp-api:8000/mcp
       SHELL_BASE_WORKSPACE: ${SHELL_BASE_WORKSPACE:?Use the integration test runner}
       SHELL_WORKSPACE: ${SHELL_WORKSPACE:?Use the integration test runner}
     ports:
       - "127.0.0.1:${TEST_PORT:-0}:8080"
     depends_on:
+      mcp-api: {condition: service_healthy}
       ontology-web: {condition: service_healthy}
       registrar-web: {condition: service_healthy}
+
+  mcp-api:
+    build:
+      context: ../../modules/mcp/apps/api
+      additional_contexts:
+        management-sdk: ../../modules/ontology/apps/sdk/management
+    environment:
+      MCP_TARGET: dev-local
+      ONTOLOGY_URL: http://ontology-api:8000
+      REGISTRAR_URL: http://registrar-api:8000
+    depends_on:
+      ontology-api: {condition: service_healthy}
+      registrar-api: {condition: service_healthy}
 
   ontology-db:
     <<: *database

@@ -1,4 +1,5 @@
 .version += "-local.1"
+| (.components[] | select(.name == "mcp-api")).values.env.MCP_TARGET = "dev-local"
 | (.components[] | select(.name == "workspace")).ingress = {
     host: "workspace.localhost",
     path: "/",

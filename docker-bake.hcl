@@ -7,7 +7,7 @@ variable "PRODUCT_VERSION" {
 }
 
 group "default" {
-  targets = ["workspace", "ontology-api", "ontology-web", "registrar-api", "registrar-web"]
+  targets = ["workspace", "mcp-api", "ontology-api", "ontology-web", "registrar-api", "registrar-web"]
 }
 
 target "workspace" {
@@ -42,4 +42,11 @@ target "registrar-web" {
   contexts   = { "shell-sdk" = "modules/shell/apps/sdk" }
   platforms  = ["linux/amd64", "linux/arm64"]
   tags       = ["${PRODUCT_REGISTRY}/products/registrar-web-hosted:${PRODUCT_VERSION}"]
+}
+
+target "mcp-api" {
+  context   = "modules/mcp/apps/api"
+  contexts  = { "management-sdk" = "modules/ontology/apps/sdk/management" }
+  platforms = ["linux/amd64", "linux/arm64"]
+  tags      = ["${PRODUCT_REGISTRY}/products/mcp-api:${PRODUCT_VERSION}"]
 }

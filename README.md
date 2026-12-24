@@ -1,6 +1,6 @@
 # Platform
 
-Shell hosts applications. Ontology supplies shared data. Registrar registers applications and binds their inputs. Shipyard delivers the three modules as one versioned application. Each workload keeps its own image and configuration.
+Shell hosts applications. Ontology supplies shared data. Registrar registers applications and binds their inputs. MCP exposes reviewed management operations to editors. Shipyard delivers the four modules as one versioned application. Each workload keeps its own image and configuration.
 
 **Building a customer application?** Start with the [Acme Inspections repository layout](docs/development/customer-applications.md) and [input mapping guide](docs/development/input-mapping.md). The [architecture decision](docs/decisions/0001-platform-repository.md) explains the repository split and its precedents.
 
@@ -10,7 +10,8 @@ Shell hosts applications. Ontology supplies shared data. Registrar registers app
 | [modules/ontology/](modules/ontology/README.md) | FastAPI, Iceberg pipelines, data definitions, Contracts and application reads | [HTTP schema](modules/ontology/apps/api/openapi.json) · [Python client](modules/ontology/apps/sdk/application/README.md) |
 | [modules/registrar/](modules/registrar/README.md) | Application registrations, previews and Contract editor | [HTTP schema](modules/registrar/apps/api/openapi.json) · [Ontology adapter](modules/registrar/apps/api/src/services/ontology.py) |
 | [deploy/](deploy/README.md) | Platform release, Helm charts, installation example and release history | [Shipyard application](deploy/application.yaml) |
-| [tools/](tools/) | OpenAPI client generation and the VS Code MCP server | [Editor setup](tools/mcp/README.md) · [Publish a pipeline](docs/development/ontology-sdk-and-mcp.md) |
+| [modules/mcp/](modules/mcp/README.md) | Hosted FastMCP endpoint for editors | [Connect](modules/mcp/README.md#connect) |
+| [tools/](tools/) | OpenAPI client generation | [Generator](tools/clients/generate.py) · [Publish a pipeline](docs/development/ontology-sdk-and-mcp.md) |
 | [tests/](tests/) | Public interface compatibility and disposable multi-module tests | [Integration runner](tests/integration/run.sh) |
 
 ## Module layout
@@ -43,6 +44,7 @@ Run these commands from the repository root. The standalone checks require no ex
 | --- | --- |
 | `make test-compatibility` | Python standard library checks for public schemas, hosted routes, release pins and local documentation links. |
 | `make test` | Compatibility checks, Shell proxy and Chrome checks, Python tests, web tests, lint, standalone and hosted builds. For database coverage use `TEST_DATABASE_URL` pointing at disposable PostgreSQL. |
+| `make test-mcp` | Verify tool access, signature parity, error propagation and write confirmations. |
 | `make test-clients` | Check OpenAPI generation and exercise the installed Python wheels in isolated environments. |
 | `make test-developer` | Run the client and product checks, then use Python and MCP to publish a CSV, verify a saved chart, replay the original delivery and rebind to a PostgreSQL view. |
 | `make test-integration` | Build and run Shell, Registrar, Ontology and temporary databases. Seed synthetic ERP data and exercise registration, data previews, saved Contracts and fork isolation in Chrome. |
@@ -58,6 +60,6 @@ The runner reads the platform entries from [the release](deploy/application.yaml
 
 ## Delivery and ownership
 
-Select [one platform release](deploy/README.md) to install or upgrade Shell, Ontology and Registrar together. Shipyard reconciles the eight Helm workloads individually. Business applications have their own release schedules and bind to `workspace` and `ontology-api`. Existing installations need an [ownership and data migration plan](deploy/README.md#existing-installations) before switching.
+Select [one platform release](deploy/README.md) to install or upgrade Shell, Ontology, Registrar and MCP together. Shipyard reconciles the nine Helm workloads individually. Business applications have their own release schedules and bind to `workspace` and `ontology-api`. Existing installations need an [ownership and data migration plan](deploy/README.md#existing-installations) before switching.
 
 The [vision](docs/architecture/vision.md), [development plans](docs/development/application-development.md) and [research](docs/research/) provide context and include proposed work. Current behavior is described in module guides, public schemas and tests. [AGENTS.md](AGENTS.md) directs engineering agents to the relevant files.

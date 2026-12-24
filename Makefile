@@ -4,7 +4,11 @@ export ANALYTICS_DIR EXPLORER_DIR
 
 .PHONY: test test-shell test-ontology test-registrar test-compatibility test-integration test-products
 
-test: test-compatibility test-shell test-ontology test-registrar
+test: test-compatibility test-shell test-ontology test-registrar test-mcp
+
+.PHONY: test-mcp
+test-mcp:
+	cd modules/mcp/apps/api && uv run --locked pytest -q
 
 test-shell:
 	$(MAKE) -C modules/shell test
@@ -20,6 +24,7 @@ test-ontology test-registrar: test-%: modules/%/apps/web/node_modules/.package-l
 	npm --prefix $* ci --no-audit --no-fund
 
 test-compatibility:
+	python3 tools/clients/generate.py --check
 	python3 -B -m unittest discover -s tests/compatibility -v
 
 test-integration: tests/integration/node_modules/.package-lock.json

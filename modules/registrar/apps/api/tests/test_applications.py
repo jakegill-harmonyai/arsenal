@@ -1,6 +1,8 @@
 """Use an isolated PostgreSQL schema for each API test."""
 
+import json
 import os
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -134,7 +136,7 @@ def test_adapter_and_failed_write(client, monkeypatch):
         assert client.put(url, json={"revision": 1, "resources": []}).status_code == 409
 
 
-def test_review_preserves_assignments_and_agrees_across_transports(client, monkeypatch):
+def test_review_preserves_assignments_and_rejects_conflicts(client, monkeypatch):
     application_id = client.post(ROOT, json=CUSTOM).json()["id"]
     url = f"{ROOT}/{application_id}/contract"
     selection = {"kind": "object", "name": "Lot", "provided": False, "definition": None}
@@ -151,16 +153,9 @@ def test_review_preserves_assignments_and_agrees_across_transports(client, monke
         assert request.url.path == "/ontology/contracts/evaluate"
         return httpx.Response(200, json={"requirements": None, "capabilities": []})
 
-    def call(tool, **arguments):
-        return client.post("/mcp/", headers={"accept": "application/json, text/event-stream"},
-                           json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                                 "params": {"name": tool, "arguments": {"application_id": application_id, **arguments}}}
-                           ).json()["result"]
-
     with httpx.Client(base_url="http://test/ontology/", transport=httpx.MockTransport(respond)) as stub:
         monkeypatch.setattr(app.state, "ontology", stub)
         result = client.post(url + "/review-dataset", params={"pipeline": "events@1"}).json()
-        assert call("review_dataset", pipeline="events@1")["structuredContent"] == result
         draft = result["draft"]
         assert draft == {**existing, "resources": [selection, {"kind": "dataset", "name": "events@1",
                                                                "provided": True, "definition": "fp"}]}
@@ -168,6 +163,13 @@ def test_review_preserves_assignments_and_agrees_across_transports(client, monke
         for body in ({**draft, "revision": 3}, {"revision": 4, "resources": []}):
             response = client.post(url + "/review", json=body)
             assert response.status_code == 409
-            error = call("review_contract", body=body)
-            assert error["isError"]
-            assert error["structuredContent"] == {"status": 409, "error": response.json()["detail"]}
+            assert response.json()["detail"]
+
+
+def test_openapi():
+    assert json.loads((Path(__file__).resolve().parents[1] / "openapi.json").read_text()) == app.openapi()
+
+
+def test_service_has_no_mcp_transport(client):
+    assert client.post("/mcp/", json={}).status_code == 404
+    assert client.post("/mcp", json={}).status_code == 404
