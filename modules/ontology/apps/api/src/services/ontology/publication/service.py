@@ -114,6 +114,7 @@ class PublicationService:
             return ObjectRead(
                 object_type=object_type,
                 interface=projection.interface,
+                interfaces=definition.interfaces,
                 run_id=run_id,
                 ref=values.pop("ref"),
                 label=values.pop("label"),
@@ -133,6 +134,7 @@ class PublicationService:
             run_id=run_id,
             object_type=object_type,
             interface=pipeline_definition.interface,
+            interfaces=definition.interfaces,
             ref=properties.pop("ref"),
             label=properties.pop("label"),
             properties=properties,

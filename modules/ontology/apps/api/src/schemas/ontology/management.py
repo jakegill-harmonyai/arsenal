@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ontology.model import Interface, Kind, Model, Name, UnitCode
 from src.schemas.ontology.values import QuantityKind, Unit, ValueType
@@ -36,10 +36,26 @@ class InterfaceDefinition(Model):
 
 class ObjectDefinition(Model):
     display_name: Label | None = None
-    implements: InterfaceID | None = None
+    implements: InterfaceID | list[InterfaceID] | None = Field(
+        default=None, description="One interface reads back as a string and several as a list. Order has no meaning."
+    )
     properties: dict[Name, Property]
     key: Name = "ref"
     title: Name = "label"
+
+    @field_validator("implements")
+    @classmethod
+    def one_spelling(cls, value: str | list[str] | None) -> str | list[str] | None:
+        """Clients that expect a single interface keep working until a type implements a second one."""
+        if not isinstance(value, list):
+            return value
+        if len(value) != len(set(value)):
+            raise ValueError("List each interface once")
+        return value if len(value) > 1 else next(iter(value), None)
+
+    @property
+    def interfaces(self) -> list[str]:
+        return [self.implements] if isinstance(self.implements, str) else self.implements or []
 
 
 class LinkDefinition(Model):

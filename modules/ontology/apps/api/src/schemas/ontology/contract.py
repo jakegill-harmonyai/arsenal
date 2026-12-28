@@ -46,6 +46,7 @@ class PublishedResource(Resource):
     columns: dict[str, InputField] = Field(default_factory=dict)
     key: list[str] = Field(default_factory=list)
     interface: str | None = None
+    interfaces: list[str] = Field(default_factory=list)
     cardinality: Cardinality | None = None
     source: str | None = None
     target: str | None = None

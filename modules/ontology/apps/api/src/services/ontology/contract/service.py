@@ -41,7 +41,8 @@ class ContractService:
         resources = [self._resource("dataset", d.pipeline, d) for d in datasets if d.pipeline not in backing]
         for name, obj in objects.items():
             dataset = by_pipeline[obj.pipeline]
-            identity = obj.model_dump(mode="json")
+            # A saved selection stays valid when its object type gains an interface.
+            identity = obj.model_dump(mode="json", exclude={"interfaces"})
             if projection := self.catalog.installation.projections.get(name):
                 output = Relation(
                     fields={k: dataset.output.fields[v] for k, v in projection.columns.items()},
@@ -54,6 +55,7 @@ class ContractService:
                     identity["value_types"] = {field: r.value_type for field, r in projection.rules.items()}
                 dataset = dataset.model_copy(update={"output": output, "interface": projection.interface, "relationships": {}, "measures": {}})
             resource = self._resource("object", name, dataset, identity)
+            resource.interfaces = obj.interfaces
             if projection:
                 for field, rule in projection.rules.items():
                     resource.columns[field].value_type = rule.value_type

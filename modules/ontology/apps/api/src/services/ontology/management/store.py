@@ -14,6 +14,7 @@ from src.models.ontology.management import (
     InterfaceRow,
     LinkOutput,
     LinkRow,
+    ObjectInterface,
     ObjectOutput,
     ObjectProperty,
     ObjectRow,
@@ -44,7 +45,14 @@ def write_revision(session: Session, installation: "Installation", model: Defini
     write_values(write, model)
     write(InterfaceRow, ({"name": k} for k in model.interfaces))
     write(InterfaceRole, ({"owner": k, "name": role, "target": v} for k, i in model.interfaces.items() for role, v in i.roles.items()))
-    write(ObjectRow, (dict(name=k, **o.model_dump(exclude={"properties"})) for k, o in model.objects.items()))
+    write(
+        ObjectRow,
+        (
+            dict(name=k, implements=next(iter(o.interfaces), None), **o.model_dump(exclude={"properties", "implements"}))
+            for k, o in model.objects.items()
+        ),
+    )
+    write(ObjectInterface, ({"owner": k, "name": name} for k, o in model.objects.items() for name in o.interfaces[1:]))
     for table, references, owners in ((InterfaceProperty, InterfaceValueType, model.interfaces), (ObjectProperty, ObjectValueType, model.objects)):
         write(
             table, (dict(owner=k, name=field, **p.model_dump(exclude={"value_type"})) for k, o in owners.items() for field, p in o.properties.items())
@@ -79,9 +87,11 @@ def load_definition(session: Session, revision: int) -> tuple[Definition, dict[s
 
     interfaces = {i.name: {"properties": {}, "roles": {}} for i in rows(InterfaceRow)}
     objects = {
-        o.name: {"display_name": o.display_name, "implements": o.implements, "key": o.key, "title": o.title, "properties": {}}
+        o.name: {"display_name": o.display_name, "implements": [o.implements] if o.implements else [], "key": o.key, "title": o.title, "properties": {}}
         for o in rows(ObjectRow)
     }
+    for extra in rows(ObjectInterface):
+        objects[extra.owner]["implements"].append(extra.name)
     for table, references, owners in ((InterfaceProperty, InterfaceValueType, interfaces), (ObjectProperty, ObjectValueType, objects)):
         for p in rows(table):
             owners[p.owner]["properties"][p.name] = {"type": p.type, "nullable": p.nullable, "display_name": p.display_name}

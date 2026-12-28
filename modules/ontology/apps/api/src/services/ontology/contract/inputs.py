@@ -22,8 +22,8 @@ class ResolvedInput:
 def _fields(item: ApplicationInput, binding: InputBinding, resource: PublishedResource) -> list[str]:
     issues = []
     fields = binding.fields
-    if item.interface and item.interface != resource.interface:
-        issues.append(f"Expected {item.interface}, found {resource.interface or 'no interface'}.")
+    if item.interface and item.interface not in resource.interfaces:
+        issues.append(f"Expected {item.interface}, found {', '.join(resource.interfaces) or 'no interface'}.")
     if item.kind == "object" and fields.get("ref") != "ref":
         issues.append("Map ref to the stable object reference.")
     if fields.keys() - item.fields.keys() or len(set(fields.values())) != len(fields):

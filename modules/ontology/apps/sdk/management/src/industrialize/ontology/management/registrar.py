@@ -180,6 +180,7 @@ class PublishedResource(BaseModel):
     columns: dict[str, InputField] | None = None
     key: list[str] = []
     interface: str | None = None
+    interfaces: list[str] = []
     cardinality: Literal['one_to_one', 'many_to_one', 'many_to_many'] | None = None
     source: str | None = None
     target: str | None = None

@@ -13,6 +13,7 @@ export type Definition = {
   name: string;
   kind: "Object type" | "Link type" | "Dataset";
   pipeline: PipelineDefinition;
+  interfaces: string[];
   targets: Record<string, string>;
   publication?: DatasetRead;
 };
@@ -35,16 +36,20 @@ export function definitions(
         {
           name: pair.name,
           kind: "Link type",
+          interfaces: [],
           targets: { source: pair.source, target: pair.target },
           pipeline,
           publication,
         },
       ];
     const types = Object.entries(objectTypes).filter(([, t]) => t.pipeline === pipeline.id);
-    if (!types.length) return [{ name: pipeline.id, kind: "Dataset", targets: {}, pipeline, publication }];
+    if (!types.length)
+      return [{ name: pipeline.id, kind: "Dataset", interfaces: [], targets: {}, pipeline, publication }];
     return types.map<Definition>(([name, t]) => ({
       name,
       kind: "Object type",
+      // An API older than this page describes only the pipeline's own interface.
+      interfaces: t.interfaces ?? (pipeline.interface ? [pipeline.interface] : []),
       targets: t.targets ?? {},
       pipeline,
       publication,

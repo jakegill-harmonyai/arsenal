@@ -86,27 +86,26 @@ def _check_model(model: Definition) -> None:
             prop = obj.properties.get(field)
             if prop is None or prop.type != "string" or prop.nullable:
                 raise ValueError(f"{name}.{field} must be a required string")
-        if obj.implements is None:
-            continue
-        interface = model.interfaces.get(obj.implements)
-        if interface is None:
-            raise ValueError(f"{name} implements unknown interface {obj.implements}")
-        for field, required in interface.properties.items():
-            actual = obj.properties.get(field)
-            if (
-                not actual
-                or required.type != actual.type
-                or (actual.nullable and not required.nullable)
-                or (required.value_type and actual.value_type != required.value_type)
-            ):
-                raise ValueError(f"{name}.{field} does not satisfy {obj.implements}")
-        for role, target in interface.roles.items():
-            endpoint = roles.get((name, role))
-            if endpoint is None or model.objects[endpoint[0]].implements != target:
-                raise ValueError(f"{name}.{role} must target an implementation of {target}")
-            link = endpoint[1]
-            if link.cardinality != "one_to_one" and (link.cardinality != "many_to_one" or (link.source, link.forward) != (name, role)):
-                raise ValueError(f"{name}.{role} requires a single target")
+        for identifier in obj.interfaces:
+            interface = model.interfaces.get(identifier)
+            if interface is None:
+                raise ValueError(f"{name} implements unknown interface {identifier}")
+            for field, required in interface.properties.items():
+                actual = obj.properties.get(field)
+                if (
+                    not actual
+                    or required.type != actual.type
+                    or (actual.nullable and not required.nullable)
+                    or (required.value_type and actual.value_type != required.value_type)
+                ):
+                    raise ValueError(f"{name}.{field} does not satisfy {identifier}")
+            for role, target in interface.roles.items():
+                endpoint = roles.get((name, role))
+                if endpoint is None or target not in model.objects[endpoint[0]].interfaces:
+                    raise ValueError(f"{name}.{role} must target an implementation of {target}")
+                link = endpoint[1]
+                if link.cardinality != "one_to_one" and (link.cardinality != "many_to_one" or (link.source, link.forward) != (name, role)):
+                    raise ValueError(f"{name}.{role} requires a single target")
 
 
 @dataclass(frozen=True)
@@ -118,7 +117,7 @@ class Projection:
 
 def _projection(name: str, obj: ObjectDefinition, mapping: ObjectMapping, pipeline: PipelineDefinition, types: dict[str, ValueType]) -> Projection:
     fields = mapping.fields
-    if not obj.implements or obj.key == obj.title:
+    if not obj.interfaces or obj.key == obj.title:
         raise ValueError(f"{name} requires an interface, a key and a distinct title")
     if fields.keys() != obj.properties.keys():
         raise ValueError(f"{name} mapping differs from properties: {sorted(fields.keys() ^ obj.properties.keys())}")
@@ -141,7 +140,7 @@ def _projection(name: str, obj: ObjectDefinition, mapping: ObjectMapping, pipeli
             if value.canonical_unit != unit:
                 raise ValueError(f"{name}.{field} requires unit {value.canonical_unit or 'none'}, found {unit or 'none'} on {mapping.pipeline}.{col}")
             rules[public] = FieldRule(property=f"{name}.{field}", column=col, value_type=prop.value_type, definition=value)
-    return Projection(obj.implements, columns, rules)
+    return Projection(obj.interfaces[0], columns, rules)
 
 
 def resolve(installation: "Installation", model: Definition, revision: int) -> "Installation":
@@ -163,9 +162,9 @@ def resolve(installation: "Installation", model: Definition, revision: int) -> "
                 raise ValueError(f"Incompatible or unavailable output {pipeline_id} for {name}")
             result.projections[name] = _projection(name, obj, assignment, pipeline, model.value_types)
             result.selected_bindings[pipeline_id] = assignment.binding_id
-            result.types[name] = ObjectType(pipeline=pipeline_id)
+            result.types[name] = ObjectType(pipeline=pipeline_id, interfaces=obj.interfaces)
             continue
-        if not obj or not pipeline or not pipeline.interface or obj.implements != pipeline.interface:
+        if not obj or not pipeline or not pipeline.interface or pipeline.interface not in obj.interfaces:
             raise ValueError(f"Incompatible object mapping {name} to {pipeline_id}")
         if any(p.value_type for p in obj.properties.values()):
             raise ValueError(f"{name} requires an explicit managed mapping to validate value types")
@@ -173,7 +172,7 @@ def resolve(installation: "Installation", model: Definition, revision: int) -> "
         expected = {key: (prop.type, prop.nullable) for key, prop in _properties(pipeline).items()}
         if (obj.key, obj.title) != ("ref", "label") or actual != expected:
             raise ValueError(f"{name} properties must match {pipeline_id} with ref and label")
-        result.types[name] = ObjectType(pipeline=pipeline_id)
+        result.types[name] = ObjectType(pipeline=pipeline_id, interfaces=obj.interfaces)
     for name, mapping in model.link_mappings.items():
         link = model.links.get(name)
         if not link or link.source not in result.types or link.target not in result.types:

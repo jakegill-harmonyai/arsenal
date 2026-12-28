@@ -58,6 +58,7 @@ def check_worker_schema(engine: Engine) -> None:
             "ontology_change_batches",
             "ontology_partial_refreshes",
             "ontology_run_steps",
+            "ontology_object_interfaces",
             "ontology_extraction_parts",
             OntologyRun.__tablename__,
             OntologyRefreshPolicy.__tablename__,

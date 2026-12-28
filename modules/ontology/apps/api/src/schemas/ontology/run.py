@@ -104,6 +104,7 @@ class ObjectRead(BaseModel):
     run_id: int
     object_type: str
     interface: str
+    interfaces: list[str] = Field(default_factory=list)
     ref: str
     label: str
     properties: dict[str, Any]

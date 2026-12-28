@@ -10,7 +10,28 @@ The [metamodel](../../../docs/architecture/ontology-metamodel.md#platform-manage
 
 The [HTTP example](../README.md#manage-the-ontology) and [integration tests](../apps/api/tests/api/test_management.py) exercise the first implementation. Each revision has a complete relational snapshot. The design favors simple historical reads over deduplicating unchanged members. The API checks the active pointer on each serving request and reuses the last compiled view until the revision changes.
 
-The current model supports one versioned interface per object type, explicit property declarations, primitive scalar kinds and [versioned Value Types](value-types.md). Interface roles name one required target interface. A string mapping requires an exact match to the installed object pipeline. An explicit mapping assigns every logical property to a compatible output column and selects a binding. The foreign-key link ID is `SourceType.role`. A pair output supplies a named many-to-many link. Custom string keys and titles map to `ref` and `label` on object reads. A [reviewed changeover](ontology-population.md#change-a-live-mapping) carries compatible application selections and refresh policies forward in the activation transaction.
+The current model supports any number of [versioned interfaces per object type](#give-a-type-several-interfaces), explicit property declarations, primitive scalar kinds and [versioned Value Types](value-types.md). Interface roles name one required target interface. A string mapping requires an exact match to the installed object pipeline's properties, and the type must include that pipeline's interface. An explicit mapping assigns every logical property to a compatible output column and selects a binding. The foreign-key link ID is `SourceType.role`. A pair output supplies a named many-to-many link. Custom string keys and titles map to `ref` and `label` on object reads. A [reviewed changeover](ontology-population.md#change-a-live-mapping) carries compatible application selections and refresh policies forward in the activation transaction.
+
+## Give a type several interfaces
+
+`implements` takes one interface or a list. One interface reads back as a string and several as a list. The API also returns `interfaces`, which is always a list, on object types, Contract resources and object reads. The older `interface` field holds the first entry.
+
+```json
+{"objects": {"ProductionLot": {
+  "implements": ["Inspectable@1", "Shippable@1"],
+  "properties": {"ref": {"type": "string"}, "label": {"type": "string"}, "ship_to": {"type": "string"}}
+}}}
+```
+
+The type must satisfy every interface it lists. Properties match by name, so two interfaces that give one name different types cannot share an object type. An application input or a link target accepts the type if any of its interfaces matches.
+
+**Adding an interface to a type in use is safe.** Saved Contracts, publications and refresh policies stay as they are. The type must already have the properties that the new interface requires, because adding properties to a type that an application uses is still refused.
+
+**Removing an interface is refused while an application uses the type.** To move applications from `Inspectable@1` to `Inspectable@2`, list both versions, move each application in Registrar, and leave the old version in place. Listing the same interfaces in a different order is not a change.
+
+A pipeline still declares a single `interface`. Declare any others on the object type through a management change. An installation seed cannot declare them.
+
+Rebuild management clients before adding the first second interface. A client from before this change reads `implements` as a string and rejects a list.
 
 ## What changes and what stays separate
 

@@ -85,6 +85,18 @@ class ObjectRow(Member, Base):
     title: Mapped[str]
 
 
+class ObjectInterface(Member, Base):
+    """Interfaces beyond the one on the object's own row. Revisions written before this table need no migration."""
+
+    __tablename__ = "ontology_object_interfaces"
+    __table_args__ = (
+        ForeignKeyConstraint(["revision", "owner"], ["ontology_object_types.revision", "ontology_object_types.name"]),
+        ForeignKeyConstraint(["revision", "name"], ["ontology_interfaces.revision", "ontology_interfaces.name"]),
+    )
+
+    owner: Mapped[str] = mapped_column(primary_key=True)
+
+
 class PropertyColumns(Member):
     owner: Mapped[str] = mapped_column(primary_key=True)
     type: Mapped[str]

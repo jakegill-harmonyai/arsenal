@@ -12,6 +12,10 @@ def test_typed_input_round_trip():
         {"kind": "dataset", "name": "parts@1", "pipeline": "parts@1", "fields": ["diameter"], "columns": {"diameter": field}}
     )
     assert resource.columns["diameter"].value_type == "Diameter@1"
+    # An Ontology from before multiple interfaces omits the list.
+    assert resource.interfaces == []
+    lot = {"kind": "object", "name": "Lot", "pipeline": "lots@1", "fields": [], "interface": "A@1", "interfaces": ["A@1", "B@1"]}
+    assert PublishedResource.model_validate(lot).interfaces == ["A@1", "B@1"]
     requirement = {
         "name": "measurements",
         "kind": "dataset",

@@ -9140,10 +9140,19 @@
                 "pattern": "^[A-Za-z][A-Za-z0-9_]*@[1-9][0-9]*$"
               },
               {
+                "items": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]*@[1-9][0-9]*$"
+                },
+                "type": "array"
+              },
+              {
                 "type": "null"
               }
             ],
-            "title": "Implements"
+            "title": "Implements",
+            "description": "One interface reads back as a string and several as a list. Order has no meaning."
           },
           "properties": {
             "patternProperties": {
@@ -9326,6 +9335,13 @@
             "type": "string",
             "title": "Interface"
           },
+          "interfaces": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Interfaces"
+          },
           "ref": {
             "type": "string",
             "title": "Ref"
@@ -9382,6 +9398,13 @@
           "pipeline": {
             "type": "string",
             "title": "Pipeline"
+          },
+          "interfaces": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Interfaces"
           },
           "targets": {
             "patternProperties": {
@@ -10793,6 +10816,13 @@
               }
             ],
             "title": "Interface"
+          },
+          "interfaces": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Interfaces"
           },
           "cardinality": {
             "anyOf": [

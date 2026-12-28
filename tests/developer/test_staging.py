@@ -72,9 +72,13 @@ def test_compare_dependencies_without_bindings():
         if source:
             model.update(
                 objects={
-                    "Item": {"properties": {"name": {"type": "string"}}},
+                    "Item": {
+                        "implements": ["Named@1", "Weighed@1"],
+                        "properties": {"name": {"type": "string"}},
+                    },
                     "Unused": {"properties": {}},
                 },
+                interfaces={"Named@1": {"properties": {}}, "Weighed@1": {"properties": {}}},
                 object_mappings={
                     "Item": {
                         "binding_id": 445,
@@ -91,7 +95,11 @@ def test_compare_dependencies_without_bindings():
         Management(DEST, client=http) as stage,
     ):
         report = stage.compare_pipeline(dev, "items@1")
-        assert report["missing"] == ["objects.Item"]
+        assert report["missing"] == [
+            "interfaces.Named@1",
+            "interfaces.Weighed@1",
+            "objects.Item",
+        ]
         assert "scale" in report["model_diff"]
         assert report["spec"] == spec
         assert "445" not in json.dumps(report) and "Unused" not in json.dumps(report)

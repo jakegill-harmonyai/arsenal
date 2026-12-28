@@ -123,7 +123,7 @@ function Empty() {
 export function Definitions({ items, route, navigate, links }: ViewProps & { links: ObjectLink[] }) {
   const [search, setSearch] = useState("");
   const objects = items.filter((d) => d.kind === "Object type");
-  const interfaces = [...new Set(objects.flatMap((d) => (d.pipeline.interface ? [d.pipeline.interface] : [])))];
+  const interfaces = [...new Set(objects.flatMap((d) => d.interfaces))];
   const counts = {
     Discover: 0,
     "Object types": objects.length,
@@ -146,7 +146,7 @@ export function Definitions({ items, route, navigate, links }: ViewProps & { lin
       d.name,
       label(d),
       d.pipeline.id,
-      d.pipeline.interface,
+      ...d.interfaces,
       ...Object.keys(d.pipeline.output.fields),
       ...Object.keys(d.targets),
       ...Object.values(d.targets),
@@ -244,7 +244,7 @@ export function Definitions({ items, route, navigate, links }: ViewProps & { lin
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{label(d)}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {d.pipeline.interface ?? d.pipeline.id}
+                      {d.interfaces.join(" · ") || d.pipeline.id}
                     </span>
                   </span>
                   <ChevronRight className="ml-auto shrink-0 text-muted-foreground" />
@@ -269,7 +269,7 @@ export function Definitions({ items, route, navigate, links }: ViewProps & { lin
       </section>
     );
   }
-  const groups = interfaces.filter((i) => objects.some((d) => d.pipeline.interface === i && visible(d)));
+  const groups = interfaces.filter((i) => objects.some((d) => d.interfaces.includes(i) && visible(d)));
   function resources() {
     switch (section) {
       case "Discover":
@@ -301,7 +301,7 @@ export function Definitions({ items, route, navigate, links }: ViewProps & { lin
                 {i}
               </h2>
               {objects
-                .filter((d) => d.pipeline.interface === i)
+                .filter((d) => d.interfaces.includes(i))
                 .map((d) => (
                   <Button key={d.name} variant="link" onClick={() => open(d)}>
                     {label(d)}

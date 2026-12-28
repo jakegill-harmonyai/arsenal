@@ -62,6 +62,11 @@ class Installation:
         """Legacy declarations seed the first revision only."""
         registry = OntologySeed.model_validate(self._seed)
         self.types = registry.types
+        for name, definition in self.types.items():
+            if definition.interfaces:
+                raise ValueError(f"{name} takes its first interface from its pipeline. Add others with a management change.")
+            pipeline_definition = self.pipeline_definitions.get(definition.pipeline)
+            definition.interfaces = [pipeline_definition.interface] if pipeline_definition and pipeline_definition.interface else []
         self._refuse_invalid_types()
         self.links = self._resolve_links(registry.links)
 
@@ -79,9 +84,7 @@ class Installation:
                 raise ValueError(f"Unknown inverse relationship for {name}")
             for role, target in definition.targets.items():
                 target_type = self.types.get(target)
-                target_pipeline_definition = self.pipeline_definitions.get(target_type.pipeline) if target_type else None
-                target_definition = self.projections.get(target) or target_pipeline_definition
-                if not target_definition or target_definition.interface != pipeline_definition.relationships[role].interface:
+                if not target_type or pipeline_definition.relationships[role].interface not in target_type.interfaces:
                     raise ValueError(f"Incompatible target for {name}.{role}")
 
     def _resolve_links(self, bindings: dict[str, LinkBinding]) -> list[LinkType]:

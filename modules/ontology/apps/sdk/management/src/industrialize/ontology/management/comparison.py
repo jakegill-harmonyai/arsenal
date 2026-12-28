@@ -42,8 +42,12 @@ def required_shapes(
                 for p in shape.properties.values()
                 if p.value_type
             )
-            if section == "objects" and shape.implements:
-                pending.append(("interfaces", shape.implements))
+            if section == "objects":
+                names = shape.implements or []
+                pending.extend(
+                    ("interfaces", i)
+                    for i in ([names] if isinstance(names, str) else names)
+                )
             if section == "interfaces":
                 pending.extend(
                     ("interfaces", role) for role in (shape.roles or {}).values()

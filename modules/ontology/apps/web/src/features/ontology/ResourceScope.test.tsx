@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
-import type { DatasetRead, PipelineDefinition } from "@/api/generated";
+import type { DatasetRead, GetObjectTypesResponse, PipelineDefinition } from "@/api/generated";
 import {
   getDatasetsOptions,
   getLinkTypesOptions,
@@ -34,7 +34,11 @@ const publication: DatasetRead = {
   measures: { cost: { description: "Shift expenses", unit: "USD", grain: "shifts" } },
 };
 
-function openOntology(query = "", publications: DatasetRead[] = []) {
+function openOntology(
+  query = "",
+  publications: DatasetRead[] = [],
+  types: GetObjectTypesResponse = { Lot: { pipeline: "lots@1" } },
+) {
   window.history.replaceState(null, "", "/" + query);
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(getPipelinesOptions().queryKey, [
@@ -49,7 +53,7 @@ function openOntology(query = "", publications: DatasetRead[] = []) {
       measures: {},
     },
   ]);
-  client.setQueryData(getObjectTypesOptions().queryKey, { Lot: { pipeline: "lots@1" } });
+  client.setQueryData(getObjectTypesOptions().queryKey, types);
   client.setQueryData(getLinkTypesOptions().queryKey, [
     {
       name: "RelatedLots",
@@ -92,6 +96,22 @@ test("only registered objects supply ontology properties and interfaces", () => 
   expect(screen.getByRole("columnheader", { name: "Object type" })).toBeTruthy();
   expect(screen.queryByText("cost")).toBeNull();
   expect(screen.queryByText("Measure")).toBeNull();
+});
+
+test("an object type is listed and found under every interface it implements", () => {
+  openOntology("?section=Interfaces", [], {
+    Lot: { pipeline: "lots@1", interfaces: ["Inspectable@1", "Shippable@1"] },
+  });
+  for (const name of ["Inspectable@1", "Shippable@1"]) {
+    const group = screen.getByRole("heading", { name }).closest("section")!;
+    expect(within(group).getByRole("button", { name: "Lot" })).toBeTruthy();
+  }
+  const nav = within(screen.getByRole("navigation", { name: "Ontology resources" }));
+  expect(nav.getByRole("button", { name: "Interfaces 2" })).toBeTruthy();
+  fireEvent.click(nav.getByRole("button", { name: "Object types 1" }));
+  expect(screen.getByText("Inspectable@1 · Shippable@1")).toBeTruthy();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "shippable" } });
+  expect(screen.getByRole("button", { name: "Open Lot" })).toBeTruthy();
 });
 
 test("old dataset bookmarks provide a path to Pipelines without exposing a definition", () => {

@@ -32,11 +32,17 @@ def _compatible(old: PublishedResource, new: PublishedResource, base: Definition
         return old.definition == new.definition
     if old.kind == "link":
         return meaning(base.links[old.name]) == meaning(proposal.links[old.name])
+
+    def shape(model: Definition) -> dict:
+        return {k: v for k, v in meaning(model.objects[old.name]).items() if k != "implements"}
+
+    # A new interface only adds a guarantee. Losing one would break the inputs bound through it.
     return (
-        meaning(base.objects[old.name]) == meaning(proposal.objects[old.name])
+        shape(base) == shape(proposal)
         and old.key == new.key
         and old.columns == new.columns
         and old.interface == new.interface
+        and set(old.interfaces) <= set(new.interfaces)
     )
 
 

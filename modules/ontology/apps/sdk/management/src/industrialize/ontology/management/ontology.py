@@ -680,7 +680,7 @@ class ObjectComparisonRequest(BaseModel):
 class ObjectDefinition(BaseModel):
     model_config = ConfigDict(extra="allow")
     display_name: str | None = None
-    implements: str | None = None
+    implements: str | list[str] | None = None
     properties: dict[str, Property]
     key: str = 'ref'
     title: str = 'label'
@@ -707,6 +707,7 @@ class ObjectRead(BaseModel):
     run_id: int
     object_type: str
     interface: str
+    interfaces: list[str] = []
     ref: str
     label: str
     properties: dict[str, Any]
@@ -722,6 +723,7 @@ class ObjectReferenceRead(BaseModel):
 class ObjectType(BaseModel):
     model_config = ConfigDict(extra="allow")
     pipeline: str
+    interfaces: list[str] = []
     targets: dict[str, str] | None = None
     inverses: dict[str, str] | None = None
 
@@ -972,6 +974,7 @@ class PublishedResource(BaseModel):
     columns: dict[str, InputField] | None = None
     key: list[str] = []
     interface: str | None = None
+    interfaces: list[str] = []
     cardinality: Literal['one_to_one', 'many_to_one', 'many_to_many'] | None = None
     source: str | None = None
     target: str | None = None

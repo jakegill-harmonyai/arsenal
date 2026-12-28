@@ -13,6 +13,7 @@ from ontology.model import Input, Measure, Model, Name, Relation, Relationship, 
 class ObjectType(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pipeline: str
+    interfaces: list[str] = Field(default_factory=list)
     targets: dict[Name, str] = Field(default_factory=dict)
     inverses: dict[Name, Name] = Field(default_factory=dict)
 

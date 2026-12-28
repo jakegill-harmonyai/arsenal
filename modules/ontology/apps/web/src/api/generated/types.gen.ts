@@ -2022,8 +2022,10 @@ export type ObjectDefinition = {
     display_name?: string | null;
     /**
      * Implements
+     *
+     * One interface reads back as a string and several as a list. Order has no meaning.
      */
-    implements?: string | null;
+    implements?: string | Array<string> | null;
     /**
      * Properties
      */
@@ -2107,6 +2109,10 @@ export type ObjectRead = {
      */
     interface: string;
     /**
+     * Interfaces
+     */
+    interfaces?: Array<string>;
+    /**
      * Ref
      */
     ref: string;
@@ -2150,6 +2156,10 @@ export type ObjectType = {
      * Pipeline
      */
     pipeline: string;
+    /**
+     * Interfaces
+     */
+    interfaces?: Array<string>;
     /**
      * Targets
      */
@@ -2855,6 +2865,10 @@ export type PublishedResource = {
      * Interface
      */
     interface?: string | null;
+    /**
+     * Interfaces
+     */
+    interfaces?: Array<string>;
     /**
      * Cardinality
      */

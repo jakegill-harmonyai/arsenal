@@ -92,6 +92,7 @@ class ObjectRead(BaseModel):
     run_id: int
     object_type: str
     interface: str
+    interfaces: list[str] = []
     ref: str
     label: str
     properties: dict[str, Any]
@@ -107,6 +108,7 @@ class ObjectReferenceRead(BaseModel):
 class ObjectType(BaseModel):
     model_config = ConfigDict(extra="allow")
     pipeline: str
+    interfaces: list[str] = []
     targets: dict[str, str] | None = None
     inverses: dict[str, str] | None = None
 

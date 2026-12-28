@@ -67,6 +67,8 @@ if review["review_token"]:
     print(api.post(f"{path}/activate", json=receipt).raise_for_status().json())
 ```
 
+A type can satisfy several interfaces, so applications with different needs can share it. List them all in a later change, for example `"implements": ["Inspectable@1", "Shippable@1"]`. See [the rules for a type in use](docs/ontology-management.md#give-a-type-several-interfaces).
+
 Use `GET /ontology/management/model` to inspect unbound definitions. To bind Part later, propose `{"object_mappings": {"Part": "subjects@1"}}` as edits only if that output actually represents parts. Browse approved outputs with `GET /ontology/pipelines`. To undo a change, submit a new proposal with the current base, author, summary and `restore_revision` in place of `edits`. Validate and activate it through the same operations.
 
 For a live source replacement, follow [Pipeline Changeover](docs/fde-workflows.md#pipeline-changeover). Use the management API to [compare object values](docs/ontology-population.md#compare-object-values) before [reviewing the switch](docs/ontology-population.md#review-and-activate).

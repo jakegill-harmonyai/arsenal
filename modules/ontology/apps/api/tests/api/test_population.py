@@ -941,3 +941,25 @@ def test_changeover_requires_coverage_of_the_candidate_snapshot(client):
     assert review["review_token"] is None
     assert any("coverage unavailable or expired for raw.sap" in issue for issue in review["issues"])
     assert ok(client.get(URL))["label"] == "Original"
+
+
+def test_managed_mapping_gains_an_interface_in_place(client):
+    """A live source mapping keeps its publication, policy and Contract when its type gains a guarantee."""
+    first, base, endpoint, alias, saved = _live_lots(client)
+    before = ok(client.get("/ontology/contract-resources"))
+    policy = _policy(client, "lots@1", first)
+    edits = {"interfaces": {"Countable@1": {"properties": {"quantity": {"type": "int"}}}}}
+    path = change(client, edits | {"objects": {"ProductionLot": LOT | {"implements": ["Countable@1", "Lot@1"]}}})
+    report = ok(client.post(path + "/validate"))
+    assert report["issues"] == report["contract_migrations"] == report["policy_migrations"] == []
+    assert report["run_ids"] == {}
+    assert activate(client, path) > base
+    [resource] = ok(client.get("/ontology/contract-resources"))
+    assert resource["interfaces"] == ["Lot@1", "Countable@1"] and resource["interface"] == "Lot@1"
+    assert resource["definition"] == before[0]["definition"]
+    assert ok(client.get(endpoint)) == saved and ok(client.get(alias))["label"]
+    lot = ok(client.get(URL))
+    assert lot["interface"] == "Lot@1" and lot["interfaces"] == ["Lot@1", "Countable@1"]
+    assert _schedules(client)["lots@1"]["binding_id"] == policy["binding_id"]
+    lost = change(client, {"objects": {"ProductionLot": LOT | {"implements": "Lot@1"}}})
+    assert "would disappear or change" in str(ok(client.post(lost + "/validate"))["issues"])

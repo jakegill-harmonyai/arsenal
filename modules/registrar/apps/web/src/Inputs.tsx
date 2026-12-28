@@ -297,7 +297,9 @@ export function Inputs({
                             >
                               {[
                                 r.name,
-                                r.interface,
+                                r.interfaces?.length
+                                  ? r.interfaces.join(", ")
+                                  : r.interface,
                                 r.source && r.source + " → " + r.target,
                                 r.cardinality,
                                 !provided.has(key(r)) && "Not provided",

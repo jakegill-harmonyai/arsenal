@@ -14,6 +14,14 @@ if TYPE_CHECKING:
     from src.lib.installation import Installation
 
 
+def _ordered(interfaces: list[str], prior: list[str]) -> str | list[str] | None:
+    """Keep the first interface stable, since single-interface clients read it, and ignore the order of the rest."""
+    if len(interfaces) < 2:
+        return next(iter(interfaces), None)
+    first = prior[0] if prior and prior[0] in interfaces else interfaces[0]
+    return [first, *sorted(set(interfaces) - {first})]
+
+
 def apply_edits(base: Definition, edits: Edits) -> Definition:
     candidate = base.model_copy(deep=True)
     for section in Edits.model_fields:
@@ -23,6 +31,8 @@ def apply_edits(base: Definition, edits: Edits) -> Definition:
                 members.pop(name, None)
             else:
                 members[name] = edit if isinstance(edit, str) else edit.model_copy(deep=True)
+    for name, obj in candidate.objects.items():
+        obj.implements = _ordered(obj.interfaces, base.objects[name].interfaces if name in base.objects else [])
     for members in (candidate.interfaces, candidate.objects):
         for member in members.values():
             for prop in member.properties.values():

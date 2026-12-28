@@ -502,6 +502,10 @@ export type PublishedResource = {
      */
     interface?: string | null;
     /**
+     * Interfaces
+     */
+    interfaces?: Array<string>;
+    /**
      * Cardinality
      */
     cardinality?: 'one_to_one' | 'many_to_one' | 'many_to_many' | null;

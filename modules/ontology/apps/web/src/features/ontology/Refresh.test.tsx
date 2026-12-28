@@ -59,6 +59,7 @@ function show(current?: RefreshPolicyStatus, error: Error | null = null) {
         {
           name: "Gauge",
           kind: "Object type",
+          interfaces: [],
           targets: {},
           pipeline: {
             id: "gauges@1",

@@ -1553,6 +1553,13 @@
             ],
             "title": "Interface"
           },
+          "interfaces": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Interfaces"
+          },
           "cardinality": {
             "anyOf": [
               {
