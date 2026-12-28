@@ -42,8 +42,8 @@ hubctl=../shipyard/bin/hubctl
 ca=../shipyard/.certs/ca.crt
 build=$(mktemp -d)
 PRODUCT_VERSION=0.1.3 docker buildx bake workspace ontology-api registrar-api registrar-web mcp-api \
-  --set "ontology-api.tags=$PRODUCT_REGISTRY/products/ontology-api:0.3.20" \
-  --set "registrar-api.tags=$PRODUCT_REGISTRY/products/registrar-api:0.1.5" \
+  --set "ontology-api.tags=$PRODUCT_REGISTRY/products/ontology-api:0.3.21" \
+  --set "registrar-api.tags=$PRODUCT_REGISTRY/products/registrar-api:0.1.6" \
   --set "mcp-api.tags=$PRODUCT_REGISTRY/products/mcp-api:0.1.3" \
   --set "workspace.tags=$PRODUCT_REGISTRY/products/shell:0.1.11" \
   --metadata-file "$build/images.json" --push

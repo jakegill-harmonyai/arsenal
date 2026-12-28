@@ -12,7 +12,7 @@ images:
     chart: ontology-worker
     chartVersion: "0.1.1"
     requires:
-      ontology-api: "= 0.3.20"
+      ontology-api: "= 0.3.21"
       postgres: ">= 18, < 19"
   ontology-web:
     repository: products/ontology-web
@@ -54,7 +54,7 @@ components:
       storage: 2Gi
   - name: ontology-api
     product: ontology-api
-    version: "0.3.20"
+    version: "0.3.21"
     dependsOn: [ontology-db]
     values:
       port: 8000
@@ -76,7 +76,7 @@ components:
         limits: {cpu: "2", memory: 2Gi}
   - name: ontology-worker
     product: ontology-worker
-    version: "0.3.20"
+    version: "0.3.21"
     dependsOn: [ontology-api, ontology-db]
     values:
       api: ontology-api
@@ -99,7 +99,7 @@ components:
       storage: 2Gi
   - name: registrar-api
     product: registrar-api
-    version: "0.1.5"
+    version: "0.1.6"
     dependsOn: [registrar-db, ontology-api]
     values:
       port: 8000
