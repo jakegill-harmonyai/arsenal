@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, ChevronRight, Search, Table2, Workflow } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronRight, Table2, Workflow } from "lucide-react";
 import type { DatasetRead } from "@/api/generated";
 import { getRunRowsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { matches } from "./catalog";
 import { DatasetSchema } from "./DatasetSchema";
-import type { ViewProps } from "./Definitions";
 import type { Navigate } from "./App";
 import { Grid } from "./Grid";
 import { ErrorNotice, Loading, title } from "./shared";
@@ -28,11 +26,6 @@ function DatasetRows({ dataset }: { dataset: DatasetRead }) {
       truncated={rows.data.truncated}
     />
   );
-}
-
-function countLabel(fields: object, label: string) {
-  const count = Object.keys(fields).length;
-  return count + " " + label + (count === 1 ? "" : "s");
 }
 
 function matchesDataset(dataset: DatasetRead, search: string) {
@@ -88,11 +81,19 @@ function DatasetPreview({ dataset, navigate }: { dataset?: DatasetRead; navigate
   );
 }
 
-export default function Datasets({ items, route, navigate }: ViewProps) {
-  const [search, setSearch] = useState("");
-  const datasets = items.flatMap((item) => (item.kind === "Dataset" && item.publication ? [item.publication] : []));
-  if (route.dataset) {
-    const dataset = datasets.find((d) => d.pipeline === route.dataset);
+export default function Datasets({
+  datasets,
+  selected,
+  search,
+  navigate,
+}: {
+  datasets: DatasetRead[];
+  selected: string;
+  search: string;
+  navigate: Navigate;
+}) {
+  if (selected) {
+    const dataset = datasets.find((d) => d.pipeline === selected);
     return <DatasetPreview key={dataset?.run_id} dataset={dataset} navigate={navigate} />;
   }
 
@@ -102,80 +103,69 @@ export default function Datasets({ items, route, navigate }: ViewProps) {
     names.set(name, (names.get(name) ?? 0) + 1);
   }
   const visible = datasets.filter((d) => matchesDataset(d, search));
+  if (!visible.length)
+    return (
+      <p role="status" className="py-8 text-muted-foreground">
+        {datasets.length ? "No matching datasets." : "No datasets have been published."}
+      </p>
+    );
   return (
-    <section className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-5 lg:p-8">
-      <header className="flex flex-wrap items-center gap-3">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Back to lineage"
-          onClick={() => navigate({ view: "pipelines" })}
-        >
-          <ArrowLeft />
-        </Button>
-        <h1 className="text-2xl font-semibold tracking-tight">Datasets</h1>
-        <div className="relative ml-auto w-full sm:max-w-80">
-          <Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" />
-          <Input
-            type="search"
-            aria-label="Search datasets"
-            placeholder="Search datasets, columns or measures…"
-            className="pl-8"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
-      </header>
-      {!visible.length ? (
-        <p role="status" className="py-8 text-muted-foreground">
-          {datasets.length ? "No matching datasets." : "No datasets have been published."}
-        </p>
-      ) : (
-        <div className="overflow-hidden rounded-lg border">
-          <Table aria-label="Published datasets">
-            <TableHeader className="bg-muted/50">
-              <TableRow>
-                <TableHead>Dataset</TableHead>
-                <TableHead>Primary key</TableHead>
-                <TableHead className="hidden sm:table-cell">Columns</TableHead>
-                <TableHead className="hidden sm:table-cell">Measures</TableHead>
-                <TableHead>
-                  <span className="sr-only">Lineage</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visible.map(({ pipeline, output, measures }) => (
-                <TableRow key={pipeline}>
-                  <TableCell>
-                    <Button variant="link" className="px-0" onClick={() => navigate({ dataset: pipeline })}>
-                      <Table2 className="text-muted-foreground" />
-                      {names.get(title(pipeline)) === 1 ? title(pipeline) : pipeline}
-                      <ChevronRight className="text-muted-foreground" />
-                    </Button>
-                    <div className="text-xs text-muted-foreground sm:hidden">
-                      {countLabel(output.fields, "column")} · {countLabel(measures, "measure")}
-                    </div>
-                  </TableCell>
-                  <TableCell>{output.key.join(", ")}</TableCell>
-                  <TableCell className="hidden sm:table-cell">{Object.keys(output.fields).length}</TableCell>
-                  <TableCell className="hidden sm:table-cell">{Object.keys(measures).length}</TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => navigate({ view: "pipelines", pipeline, node: "" })}
-                    >
-                      <Workflow />
-                      <span className="max-sm:sr-only">View lineage</span>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-    </section>
+    <div className="overflow-hidden rounded-lg border">
+      <Table aria-label="Published datasets">
+        <TableHeader className="bg-muted/50">
+          <TableRow>
+            <TableHead>Dataset</TableHead>
+            <TableHead>Primary key</TableHead>
+            <TableHead className="hidden sm:table-cell">Columns</TableHead>
+            <TableHead className="hidden sm:table-cell">Measures</TableHead>
+            <TableHead>
+              <span className="sr-only">Lineage</span>
+            </TableHead>
+            <TableHead className="w-10" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {visible.map(({ pipeline, output, measures }) => (
+            // The name is a button without its own handler, so the row answers clicks and the keyboard alike.
+            <TableRow
+              key={pipeline}
+              className="group h-12 cursor-pointer"
+              onClick={() => navigate({ dataset: pipeline })}
+            >
+              <TableCell>
+                <div className="flex items-center gap-2">
+                  <Table2 className="size-4 shrink-0 text-muted-foreground" />
+                  <button
+                    type="button"
+                    className="cursor-pointer rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {names.get(title(pipeline)) === 1 ? title(pipeline) : pipeline}
+                  </button>
+                </div>
+              </TableCell>
+              <TableCell className="whitespace-normal">{output.key.join(", ")}</TableCell>
+              <TableCell className="hidden sm:table-cell">{Object.keys(output.fields).length}</TableCell>
+              <TableCell className="hidden sm:table-cell">{Object.keys(measures).length}</TableCell>
+              <TableCell className="text-right">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    navigate({ view: "pipelines", pipeline, node: "" });
+                  }}
+                >
+                  <Workflow />
+                  <span className="max-sm:sr-only">View lineage</span>
+                </Button>
+              </TableCell>
+              <TableCell>
+                <ChevronRight className="ml-auto size-4 text-muted-foreground group-hover:text-foreground" />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }

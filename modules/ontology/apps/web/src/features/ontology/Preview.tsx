@@ -4,7 +4,7 @@ import { getBindingPreview, type PipelineDefinition, type PreviewRowRead, type R
 import { getRunRowsOptions, getStepRowsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Grid } from "./Grid";
 import { ErrorNotice, Loading, Modal, title, useSource } from "./shared";
-import { executable, matchGroup, sameSnapshot, sameSnapshots, type Scope } from "./mapping";
+import { executable, matchGroup, sameInputs, sameSnapshot, type Scope } from "./mapping";
 import type { GraphData } from "./api";
 import type { PipelineNode } from "./graph";
 
@@ -79,7 +79,6 @@ function MappingPreview({ graph, path, input, pipeline }: SampleProps) {
   const { sources, run } = graph;
   const sample = useQuery({
     queryKey: ["sample", path, input, sources],
-    staleTime: 30000,
     queryFn: async ({ signal }) =>
       (
         await getBindingPreview({
@@ -92,7 +91,7 @@ function MappingPreview({ graph, path, input, pipeline }: SampleProps) {
   if (sample.error) return <ErrorNotice error={sample.error} retry={sample.refetch} />;
   if (!sample.data) return <Loading />;
   const { rows, inputs } = sample.data;
-  const changed = run && !sameSnapshots(run.inputs, inputs);
+  const changed = run && !sameInputs(pipeline.id, run.inputs, inputs);
   const source = sources[input];
   const suffix = changed ? " · Source snapshots differ from publication" : "";
   const fields = Object.keys(pipeline.inputs[input].fields);

@@ -84,7 +84,8 @@ function openOntology(
 test("only registered objects supply ontology properties and interfaces", () => {
   openOntology();
   const nav = within(screen.getByRole("navigation", { name: "Ontology resources" }));
-  expect(nav.queryByText(/Datasets|Measures/)).toBeNull();
+  expect(nav.queryByText("Measures")).toBeNull();
+  expect(nav.getByRole("button", { name: "Datasets 0" })).toBeTruthy();
   expect(screen.queryByText("Cost per site")).toBeNull();
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "cost" } });
   expect(screen.getByText("No matching resources.")).toBeTruthy();
@@ -133,14 +134,15 @@ test("dataset schemas show column constraints and only their own measure metadat
 });
 
 test("the browser lists only published standalone datasets and preserves search across previews", async () => {
-  openOntology("pipelines?view=datasets", [
+  openOntology("?section=Datasets", [
     publication,
     { ...publication, run_id: 13, pipeline: "pairs@1" },
     { ...publication, run_id: 14, pipeline: "lots@1" },
   ]);
+  expect(screen.getByRole("button", { name: "Datasets 1" })).toBeTruthy();
   const list = within(await screen.findByRole("table", { name: "Published datasets" }));
   expect(list.getAllByRole("row")).toHaveLength(2);
-  const search = screen.getByRole("searchbox", { name: "Search datasets" });
+  const search = screen.getByRole("searchbox", { name: /Search resources/ });
   fireEvent.change(search, { target: { value: "unmatched" } });
   expect(screen.getByText("No matching datasets.")).toBeTruthy();
   fireEvent.change(search, { target: { value: "shift expenses" } });
@@ -162,4 +164,20 @@ test("a deep link cannot open an object backing table as a dataset", async () =>
   expect(screen.queryByRole("table")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Datasets" }));
   expect(screen.getByText("No datasets have been published.")).toBeTruthy();
+});
+
+test("a dataset row opens its lineage without opening the preview", async () => {
+  openOntology("?section=Datasets", [publication]);
+  const list = within(await screen.findByRole("table", { name: "Published datasets" }));
+  fireEvent.click(list.getByRole("button", { name: "View lineage" }));
+  expect(location.pathname).toBe("/pipelines");
+  expect(new URL(location.href).searchParams.get("pipeline")).toBe(report.id);
+  expect(new URL(location.href).searchParams.get("dataset")).toBeNull();
+});
+
+test("links saved when Datasets was a Pipelines view still open the dataset", async () => {
+  openOntology("pipelines?view=datasets&dataset=cost_per_site%401&pipeline=lots%401", [publication]);
+  expect(await screen.findByRole("table", { name: "Cost per site" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Datasets" }));
+  expect(location.pathname + location.search).toBe("/?section=Datasets");
 });

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import type { PipelineDefinition, PipelineSpec, StepRead } from "@/api/generated";
+import type { PipelineDefinition, PipelineSpec, PythonPlan, StepRead } from "@/api/generated";
 import { selectable, type Definition } from "./catalog";
 import { chains, explain, findNode, origin, pipelineGraph, related } from "./graph";
 import { MappingGraph, size } from "./MappingGraph";
@@ -51,7 +51,7 @@ const sources = {
 const pairs = (graph: ReturnType<typeof pipelineGraph>) => graph.edges.map((edge) => [edge.source, edge.target, edge.targetHandle]);
 
 test("every typed step and the tables behind it appear once, in reading order", () => {
-  const graph = pipelineGraph(inputs, sources, spec);
+  const graph = pipelineGraph(inputs, sources, { spec });
   expect(graph.nodes.filter((node) => node.id === "raw:raw.cells")).toHaveLength(1);
   expect(pairs(graph)).toEqual(
     expect.arrayContaining([
@@ -71,7 +71,7 @@ test("every typed step and the tables behind it appear once, in reading order", 
 });
 
 test("an input that only checks references keeps a dashed line to the input it checks", () => {
-  const { edges } = pipelineGraph(inputs, sources, spec);
+  const { edges } = pipelineGraph(inputs, sources, { spec });
   const reference = edges.find((edge) => edge.source === "map:sites")!;
   expect([reference.target, reference.targetHandle]).toEqual(["map:inspections", "reference-sites"]);
   expect(reference.style?.strokeDasharray).toBeTruthy();
@@ -90,7 +90,7 @@ test("row-by-row steps share a card unless another step also reads the rows betw
 });
 
 test("installed SQL is one node with a port for each input", () => {
-  const graph = pipelineGraph(inputs, sources, null);
+  const graph = pipelineGraph(inputs, sources);
   const y = new Map(graph.nodes.map((node) => [node.id, node.position.y]));
   const ports = graph.nodes.find((node) => node.id === "query")!.data.ports.map((port) => port.label);
   expect(ports).toEqual(names.toSorted((a, b) => y.get("map:" + a)! - y.get("map:" + b)!));
@@ -98,14 +98,37 @@ test("installed SQL is one node with a port for each input", () => {
   expect(pairs(graph)).toContainEqual(["query", "definition", "result"]);
 });
 
+test("each Python transform is a card with a port for every input it reads", () => {
+  const plan: PythonPlan = {
+    image: "sha256:" + "0".repeat(64),
+    project: "app:project",
+    steps: [
+      { id: "open_orders", operation: "python", inputs: ["orders"], fields: { id: "String" }, description: "Orders still open" },
+      { id: "late", operation: "python", inputs: ["open_orders", "sites"], fields: { id: "String" } },
+    ],
+    output: "late",
+  };
+  const graph = pipelineGraph(inputs, sources, { plan });
+  expect(pairs(graph)).toEqual(
+    expect.arrayContaining([
+      ["map:orders", "step:open_orders", "orders"],
+      ["step:open_orders", "step:late", "open_orders"],
+      ["map:sites", "step:late", "sites"],
+      ["step:late", "definition", "result"],
+    ]),
+  );
+  expect(findNode(graph.nodes, "step:open_orders")!.data.lines).toEqual(["Orders still open"]);
+  expect(findNode(graph.nodes, "step:late")!.data.lines).toEqual(["Python transform"]);
+});
+
 test("a missing source keeps its input visible with an unfinished line", () => {
-  const graph = pipelineGraph([{ ...inputs[2], count: 0 }], {}, null);
+  const graph = pipelineGraph([{ ...inputs[2], count: 0 }], {});
   const edge = graph.edges.find((item) => item.source === "empty:orders")!;
   expect([edge.target, edge.style?.strokeDasharray]).toEqual(["map:orders", "5 5"]);
 });
 
 test("links to upstream resources and to steps inside a card still open", () => {
-  const { nodes, edges } = pipelineGraph(inputs, sources, spec);
+  const { nodes, edges } = pipelineGraph(inputs, sources, { spec });
   expect(findNode(nodes, "origin:raw.cells")?.id).toBe("raw:raw.cells");
   expect(findNode(nodes, "raw:raw.cells")?.id).toBe("raw:raw.cells");
   expect(findNode(nodes, "step:open_orders")?.id).toBe("step:orders_seen");
@@ -141,7 +164,7 @@ test("the picker offers an older version only while it is published, newest or a
 });
 
 test("the preview lists searchable columns and lets each step in a card be opened", () => {
-  const { nodes } = pipelineGraph(inputs, sources, spec);
+  const { nodes } = pipelineGraph(inputs, sources, { spec });
   const selection = findNode(nodes, "step:orders_seen")!.data;
   const read = (fields: Record<string, string>) => ({ fields, nullable: [], key: ["id"], lineage: {} }) as unknown as StepRead;
   const steps = { open_orders: read({ id: "string", status: "string" }), orders_seen: read({ id: "string" }) };
@@ -197,7 +220,7 @@ test("the canvas renders every kind of card and reports the clicked one", () => 
         stats={{ inputs, missing: [], omitted: [] } as unknown as ReturnType<typeof coverage>}
         origins={new Map()}
         active="step:failed"
-        topology={pipelineGraph(inputs, sources, spec)}
+        topology={pipelineGraph(inputs, sources, { spec })}
         steps={{ failed: read(["id", "passed"]) }}
         rows={{ inspections: 1440, failed: 121 }}
       />

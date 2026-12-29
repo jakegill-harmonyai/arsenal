@@ -6,6 +6,7 @@ export const sections = [
   "Properties",
   "Link types",
   "Interfaces",
+  "Datasets",
 ] as const;
 export type Section = (typeof sections)[number];
 

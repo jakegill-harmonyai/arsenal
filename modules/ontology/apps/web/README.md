@@ -12,9 +12,9 @@ The cards between the raw tables and the output come from the plan that the work
 
 Cards show the number of columns and, once a run has recorded them, the number of rows. A filter reads “121 of 1,440 rows”. Runs from before this feature show columns only.
 
-Open [Pipelines → Datasets](http://127.0.0.1:5391/ontology/pipelines?view=datasets) to browse published standalone outputs. Search by dataset name, column, measure description, unit or grain. The list excludes drafts and the backing tables of objects and links. Open [Production plan](http://127.0.0.1:5391/ontology/pipelines?view=datasets&dataset=production_plan%401) for a full-width preview. Use **View schema** for the published column and measure definitions or **View lineage** for the graph.
+Open [Ontology → Datasets](http://127.0.0.1:5391/ontology?section=Datasets) to browse published standalone outputs. Search by dataset name, column, measure description, unit or grain. The list excludes drafts and the backing tables of objects and links. Open [Production plan](http://127.0.0.1:5391/ontology?section=Datasets&dataset=production_plan%401) for a full-width preview. Use **View schema** for the published column and measure definitions or **View lineage** for the graph.
 
-A dataset preview reads up to 500 rows from the published run. The footer says “First 500 rows” when there are more. Sorting applies to the preview. The link opens the current publication on reload. Returning to the list keeps the search, and the back arrow returns to the original lineage selection.
+A dataset preview reads up to 500 rows from the published run. The footer says “First 500 rows” when there are more. Sorting applies to the preview. The link opens the current publication on reload. Returning to the list keeps the search. Links saved when Datasets was a Pipelines view still open.
 
 The **Pipelines** picker groups outputs into **Object types**, **Link types** and **Datasets**. For a dataset, **View schema** shows columns, types, keys, nullability and any declared measures with their description, unit and grain. Closing the dialog keeps the current selection. An unpublished version is hidden once a later version of the same pipeline is published. A link to it still works. For an object or link, **View definition** returns to the corresponding definition in Ontology.
 
@@ -30,7 +30,7 @@ Open **Run history** to compare the served run with work in progress. Follow the
 
 Select a raw table that a sync maintains, then **Source details**, to inspect the resource, raw destination, acquisition schedule and sync history. Last success measures delivery age even if the most recent attempt failed. A configured age limit applies to the selected pipeline. The matching delivery shows elapsed time from sync completion to publication. The panel marks the **Current raw table** and the exact sync **Used by this publication**. They can differ after a refresh. Filenames identify individual deliveries. The table keeps the same card across replacements. Links saved with an `origin:` node still open this panel.
 
-**Pipelines → Connections** lists installed resources, including those awaiting their first upload. Search by connection, resource, connector, raw table or latest filename. A resource with **No sync** needs an FDE to [register a sync](../../docs/connectors.md) before it can receive data.
+**Pipelines → Connections** lists each connected system once, with the number of tables or upload resources it offers and the state of its latest syncs. Open a connection to see its **Syncs**: every table or resource, its raw table and its latest run, including those awaiting their first upload. Search either list by connection, resource, connector, raw table or latest filename. A resource with **No sync** needs an FDE to [register a sync](../../docs/connectors.md) before it can receive data.
 
 Ontology and Pipelines are read-only. FDEs work in VS Code or their preferred editor and submit changes through the [backend API](../../docs/connectors.md), directly or through SDK and MCP tooling. A successful file delivery advances the raw snapshot. A failed delivery leaves the previous snapshot available. A separate pipeline run publishes new outputs.
 
@@ -56,7 +56,7 @@ docker compose run --rm seed
 
 Open [Failures by site](http://127.0.0.1:5183/pipelines?pipeline=failures_by_site%402) and select **Cells** or **Inspection results**. Five resources use a read-only PostgreSQL connection. Inspection results arrive as a CSV export through the backend upload API. The [seed](../api/examples/erp/connected.py) waits for all six raw snapshots before publishing the mappings. Running it again preserves existing ERP tables, committed deliveries and publications. The registry installs each pipeline as SQL (`@1`) and as [typed steps](../api/examples/typed/failures_by_site.yaml) (`@2`). A fresh project publishes `@2`. A project seeded earlier keeps `@1`.
 
-[Connections](http://127.0.0.1:5183/pipelines?view=connections) also has an optional **Shifts** resource awaiting an Excel workbook with a sheet named `Shifts`. It has no downstream mapping. Its history stays empty until an FDE sends a workbook to the backend.
+[Connections](http://127.0.0.1:5183/pipelines?view=connections) → **Quality exports** also has an optional **Shifts** resource awaiting an Excel workbook with a sheet named `Shifts`. It has no downstream mapping. Its history stays empty until an FDE sends a workbook to the backend.
 
 The [API documentation](http://127.0.0.1:8012/docs) runs on a separate port. The web container forwards `/api` calls to FastAPI. Run `docker compose down` with the same environment to stop this project and retain its volumes. Keep the connected project separate from existing static factory volumes. A sync needs its own destination.
 
@@ -87,7 +87,7 @@ Open **Production Lot → Relationships → Inspected With → View lineage**. S
 
 Open **Inspection** in Ontology. The subject link connects the inspection’s reference field to the key of **Production Lot**. Select the lot to see its incoming inspection link. Choose **View lineage** to see how the lot comes from the raw lots table. **View definition** returns to the lot.
 
-1. In **Pipelines**, choose **Datasets → Failures by site**. Open **View schema** to compare the inspection and check measures. Close it, choose **View lineage** and select the **Failures by site** output. The seeded output has 112 failed inspections, 121 failed checks and 92 failed checks with open work. Each failed check counts once even when several orders reference it.
+1. In **Ontology**, choose **Datasets → Failures by site**. Open **View schema** to compare the inspection and check measures. Close it, choose **View lineage** and select the **Failures by site** output. The seeded output has 112 failed inspections, 121 failed checks and 92 failed checks with open work. Each failed check counts once even when several orders reference it.
 2. Select **Map inspections**. The time lookup uses `division` and `cell_no`. Machining cell C01 moves from Cleveland to Toledo on February 1, 2026 at 08:00 UTC. Assembly cell C01 stays in Dayton. The start is inclusive and the end is exclusive.
 3. Select a value in the first column of the transformation preview to inspect the source fields used by the binding and its lookup matches. Select **Cells** on the canvas to see all five seeded assignments and all 20 columns.
 4. Select the output to inspect up to 50 rows of the published run. Step samples show up to 25 rows computed from the snapshots that run used. Source and mapping samples use current Iceberg snapshots. **Run history** lists the latest 25 runs. A decision can open an older run directly.

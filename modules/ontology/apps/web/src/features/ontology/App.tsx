@@ -13,11 +13,11 @@ import { definitions, linksOf, sections, type Section } from "./catalog";
 import { Definitions } from "./Definitions";
 
 const Connections = lazy(() => import("./Connections"));
-const Datasets = lazy(() => import("./Datasets"));
 const Pipelines = lazy(() => import("./Pipelines"));
 type Host = { location: URL; basePath: string; navigate: (url: string) => void };
 export type Route = {
-  view: "ontology" | "pipelines" | "datasets" | "connections";
+  view: "ontology" | "pipelines" | "connections";
+  connection?: string;
   sync?: string;
   pipeline: string;
   dataset: string;
@@ -30,20 +30,23 @@ export type Navigate = (changes: Partial<Route>) => void;
 
 function readRoute(url: URL): Route {
   const q = url.searchParams;
-  const pipeline = q.get("pipeline") ?? "";
   const view = q.get("view");
+  // Datasets used to be a Pipelines view. Saved links still name it, with the lineage they came from.
+  const datasets = view === "datasets";
+  const pipeline = datasets ? "" : (q.get("pipeline") ?? "");
   const graph =
     url.pathname.endsWith("/pipelines") || view === "mappings" || (pipeline && !view && !q.has("resource"));
   const input = q.get("input");
   const tab = q.get("tab");
   return {
-    view: graph ? (view === "datasets" || view === "connections" ? view : "pipelines") : "ontology",
+    view: datasets || !graph ? "ontology" : view === "connections" ? view : "pipelines",
+    connection: view === "connections" ? (q.get("connection") ?? "") : "",
     sync: view === "connections" ? (q.get("sync") ?? "") : "",
     pipeline,
-    dataset: view === "datasets" ? (q.get("dataset") ?? "") : "",
+    dataset: q.get("dataset") ?? "",
     resource: q.get("resource") ?? "",
     tab: tab === "properties" || tab === "relationships" ? tab : undefined,
-    section: sections.find((s) => s === q.get("section")) ?? "Discover",
+    section: datasets ? "Datasets" : (sections.find((s) => s === q.get("section")) ?? "Discover"),
     node: q.get("node") ?? (input ? "map:" + input : ""),
   };
 }
@@ -68,19 +71,16 @@ export function App({ host }: { host?: Host }) {
 
   const navigate: Navigate = (changes) => {
     const view = changes.view ?? route.view;
-    // Keep the original lineage selection when browsing datasets or connections.
+    // Keep the original lineage selection when browsing connections.
     const reset = view !== route.view && (view === "ontology" || route.view === "ontology");
     const pipeline = changes.pipeline ?? (reset ? "" : route.pipeline);
     const q = new URLSearchParams();
     if (view === "connections") {
       q.set("view", view);
+      const connection = changes.connection ?? route.connection;
+      if (connection) q.set("connection", connection);
       const sync = changes.sync ?? route.sync;
       if (sync) q.set("sync", sync);
-    }
-    if (view === "datasets") {
-      q.set("view", "datasets");
-      const dataset = changes.dataset ?? route.dataset;
-      if (dataset) q.set("dataset", dataset);
     }
     if (pipeline) q.set("pipeline", pipeline);
     // Keep the exact definition and its tab on a round trip through lineage.
@@ -89,6 +89,8 @@ export function App({ host }: { host?: Host }) {
     const section = changes.section ?? route.section;
     const tab = changes.tab ?? (resource && resource === route.resource ? route.tab : undefined);
     if (section !== "Discover") q.set("section", section);
+    const dataset = changes.dataset ?? route.dataset;
+    if (view === "ontology" && section === "Datasets" && dataset) q.set("dataset", dataset);
     if (resource) q.set("resource", resource);
     if (resource && tab) q.set("tab", tab);
     if (view !== "ontology") {
@@ -109,15 +111,19 @@ export function App({ host }: { host?: Host }) {
   const linkTypes = links.data;
   const outputs = definitions(types.data, pipelineDefinitions.data, catalog.data, linkTypes);
   const items = pipelines ? outputs : outputs.filter((output) => output.kind !== "Dataset");
+  // An object or link table is reached through its definition. Only standalone results are datasets.
+  const datasets = outputs.flatMap(({ kind, publication }) => (kind === "Dataset" && publication ? [publication] : []));
   const props = { items, route, navigate };
   function content() {
     if (route.view === "connections" || (pipelines && !outputs.length)) return <Connections {...props} />;
-    if (route.view === "datasets") return <Datasets {...props} />;
-    if (!outputs.length)
+    if (route.view === "ontology")
       return (
-        <p role="status" className="p-8 text-muted-foreground">
-          No pipelines are configured.
-        </p>
+        <Definitions
+          {...props}
+          links={linksOf(items, linkTypes)}
+          datasets={datasets}
+          key={route.section + ":" + route.resource}
+        />
       );
     const pipeline = route.pipeline
       ? outputs.find((d) => d.pipeline.id === route.pipeline)?.pipeline
@@ -131,8 +137,7 @@ export function App({ host }: { host?: Host }) {
           </Button>
         </div>
       );
-    if (route.view === "pipelines") return <Pipelines {...props} pipeline={pipeline} key={pipeline.id} />;
-    return <Definitions {...props} links={linksOf(items, linkTypes)} key={route.section + ":" + route.resource} />;
+    return <Pipelines {...props} pipeline={pipeline} key={pipeline.id} />;
   }
   return (
     <div className="text-sm">

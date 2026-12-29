@@ -1379,7 +1379,7 @@ export type Input = {
      * Fields
      */
     fields: {
-        [key: string]: 'string' | 'int' | 'instant' | 'boolean' | 'decimal';
+        [key: string]: 'string' | 'int' | 'instant' | 'boolean' | 'decimal' | 'timestamp' | 'date' | 'double';
     };
     /**
      * Units
@@ -2390,7 +2390,7 @@ export type PipelineDefinition = {
     /**
      * Engines
      */
-    engines: Array<'duckdb' | 'spark'>;
+    engines: Array<'duckdb' | 'spark' | 'python'>;
 };
 
 /**
@@ -2453,6 +2453,7 @@ export type PipelineRead = {
     } | null;
     definition: PipelineDefinition;
     spec: PipelineSpec | null;
+    plan?: PythonPlan | null;
     /**
      * Compiler
      */
@@ -2914,6 +2915,74 @@ export type PublishedRun = {
 };
 
 /**
+ * PythonPlan
+ *
+ * A reviewed image and the steps it declares. The code runs only inside that image.
+ */
+export type PythonPlan = {
+    /**
+     * Image
+     */
+    image: string;
+    /**
+     * Project
+     */
+    project: string;
+    /**
+     * Steps
+     */
+    steps: Array<PythonStep>;
+    /**
+     * Output
+     */
+    output: string;
+    /**
+     * Parameters
+     */
+    parameters?: {
+        [key: string]: 'date' | 'datetime' | 'int' | 'str';
+    };
+    /**
+     * Defaults
+     */
+    defaults?: {
+        [key: string]: 'today';
+    };
+    /**
+     * Models
+     */
+    models?: Array<string>;
+};
+
+/**
+ * PythonStep
+ */
+export type PythonStep = {
+    /**
+     * Operation
+     */
+    operation: 'python';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Inputs
+     */
+    inputs: Array<string>;
+    /**
+     * Fields
+     */
+    fields?: {
+        [key: string]: string;
+    };
+    /**
+     * Description
+     */
+    description?: string | null;
+};
+
+/**
  * QuantityKind
  */
 export type QuantityKind = {
@@ -3007,7 +3076,7 @@ export type RefreshBlocker = {
     /**
      * Reason
      */
-    reason: 'static_source' | 'uninstalled_source' | 'missing_checkpoint' | 'sync_failed' | 'runtime_unavailable' | 'unverified_binding' | 'stopped_refresh' | 'blocked_parent' | 'paused' | 'expired_input' | 'definition_changed' | 'missing_parent_policy';
+    reason: 'static_source' | 'uninstalled_source' | 'missing_checkpoint' | 'sync_failed' | 'runtime_unavailable' | 'unverified_binding' | 'stopped_refresh' | 'blocked_parent' | 'paused' | 'expired_input' | 'definition_changed' | 'missing_parent_policy' | 'missing_parameter';
     /**
      * Dependency
      */
@@ -3558,6 +3627,12 @@ export type RunDetailRead = {
         [key: string]: SnapshotRead;
     };
     /**
+     * Parameters
+     */
+    parameters?: {
+        [key: string]: string;
+    };
+    /**
      * Extractions
      */
     extractions?: {
@@ -3662,6 +3737,16 @@ export type RunWrite = {
      * Request Id
      */
     request_id: string;
+    /**
+     * Parameters
+     */
+    parameters?: {
+        [key: string]: string;
+    };
+    /**
+     * Restart
+     */
+    restart?: boolean;
 };
 
 /**
@@ -3680,6 +3765,22 @@ export type RuntimeRead = {
      * Configured
      */
     configured: boolean;
+};
+
+/**
+ * Since
+ *
+ * Leave out rows dated before this day, such as years an application never uses.
+ */
+export type Since = {
+    /**
+     * Column
+     */
+    column: string;
+    /**
+     * Day
+     */
+    day: string;
 };
 
 /**
@@ -3704,6 +3805,8 @@ export type SnapshotRead = {
 
 /**
  * Source
+ *
+ * A raw table, or the published result of another pipeline. A pipeline that names itself reads its previous result.
  */
 export type Source = {
     /**
@@ -4020,7 +4123,12 @@ export type SyncRead = {
     /**
      * Mode
      */
-    mode?: 'replace' | 'incremental';
+    mode?: 'replace' | 'append' | 'incremental';
+    /**
+     * Cursor
+     */
+    cursor?: string | null;
+    since?: Since | null;
     /**
      * Extraction Group
      */
@@ -4126,6 +4234,10 @@ export type SyncRunWrite = {
      * Complete Through
      */
     complete_through?: string | null;
+    /**
+     * Reload
+     */
+    reload?: boolean;
 };
 
 /**
@@ -4155,7 +4267,12 @@ export type SyncWrite = {
     /**
      * Mode
      */
-    mode?: 'replace';
+    mode?: 'replace' | 'append';
+    /**
+     * Cursor
+     */
+    cursor?: string | null;
+    since?: Since | null;
 };
 
 /**

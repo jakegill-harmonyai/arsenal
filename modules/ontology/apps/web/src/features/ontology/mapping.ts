@@ -74,12 +74,17 @@ export function sameSnapshot(a: SnapshotRead, b: SnapshotRead | undefined) {
   return a.table === b?.table && a.uuid === b.uuid && a.snapshot_id === b.snapshot_id;
 }
 
-export function sameSnapshots(a: Record<string, SnapshotRead>, b: Record<string, SnapshotRead>) {
-  return (
-    Object.keys(a).length === Object.keys(b).length &&
-    Object.entries(a).every(([key, v]) => sameSnapshot(v, b[key]))
-  );
+/** The pipeline whose current result this table holds. */
+export function publisher(table: string) {
+  return table.startsWith("published.") ? table.slice("published.".length) : undefined;
 }
+
+/** A pipeline's own previous result always differs from the one it published last, so leave it out. */
+export function sameInputs(pipeline: string, a: Record<string, SnapshotRead>, b: Record<string, SnapshotRead>) {
+  const names = [a, b].map((pins) => Object.keys(pins).filter((table) => publisher(table) !== pipeline.split("@")[0]));
+  return names[0].length === names[1].length && names[0].every((table) => sameSnapshot(a[table], b[table]));
+}
+
 export function matchGroup(row: PreviewRowRead) {
   const counts = row.lookups.map((item) => item.match_count);
   if (counts.includes(null)) return "Unknown";

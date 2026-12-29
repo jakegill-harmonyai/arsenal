@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Database, FileSpreadsheet } from "lucide-react";
 import type { ConnectionRead, SnapshotRead, SyncRead } from "@/api/generated";
 import { getSourceQueryKey, getSyncsOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { matches } from "./catalog";
 import { sameSnapshot } from "./mapping";
 import { title } from "./shared";
 
@@ -22,12 +23,23 @@ export function connectorName(connector: string, format?: SyncRead["format"]) {
   return connectors[connector] ?? title(connector);
 }
 
+/** How a sync adds rows to its table. */
+export function delivery(sync: SyncRead) {
+  if (sync.mode === "incremental") return "Incremental";
+  return sync.mode === "append" ? "New rows only" : "Full replacement";
+}
+
+/** Where a sync stands. A resource without one has never been registered. */
+export function syncStatus(sync?: SyncRead) {
+  if (!sync) return "No sync";
+  if (!sync.installed) return "Unavailable";
+  if (sync.latest_run) return title(sync.latest_run.status);
+  return sync.format ? "Awaiting upload" : "Never synced";
+}
+
 export function SourceIcon({ connector }: { connector: string }) {
-  return connector === "files" ? (
-    <FileSpreadsheet className="text-emerald-600" />
-  ) : (
-    <Database className="text-amber-600" />
-  );
+  const Icon = connector === "files" ? FileSpreadsheet : Database;
+  return <Icon className="size-4 shrink-0 text-muted-foreground" />;
 }
 
 function active(sync: SyncRead) {
@@ -69,8 +81,10 @@ export function originsFor(syncs: SyncRead[], inputs?: Record<string, SnapshotRe
   return origins;
 }
 
+type Entry = Pick<SyncRead, "connection" | "connector" | "resource"> & { sync?: SyncRead };
+export type Connection = { name: string; connector: string; rows: Entry[] };
+
 export function inventory(connections: ConnectionRead[], syncs: SyncRead[]) {
-  type Entry = Pick<SyncRead, "connection" | "connector" | "resource"> & { sync?: SyncRead };
   const rows: Entry[] = syncs.map((sync) => ({
     connection: sync.connection,
     resource: sync.resource,
@@ -84,4 +98,34 @@ export function inventory(connections: ConnectionRead[], syncs: SyncRead[]) {
     }
   }
   return rows.sort((a, b) => a.connection.localeCompare(b.connection) || a.resource.localeCompare(b.resource));
+}
+
+/** Each connected system once, with every resource it offers and the syncs that read them. */
+export function connectionList(connections: ConnectionRead[], syncs: SyncRead[]): Connection[] {
+  const rows = inventory(connections, syncs);
+  // A connection that was removed still owns the syncs that used it.
+  const connectors = new Map(rows.map((row) => [row.connection, row.connector]));
+  for (const { name, connector } of connections) connectors.set(name, connector);
+  return [...connectors]
+    .map(([name, connector]) => ({ name, connector, rows: rows.filter((row) => row.connection === name) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The most recent time that any of these syncs ran. */
+export function lastRun(rows: Entry[]) {
+  const runs = rows.flatMap(({ sync }) => sync?.latest_run ?? []);
+  const times = runs.map((run) => run.finished_at ?? run.created_at);
+  return times.sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
+}
+
+export function matchesEntry(search: string, { connection, connector, resource, sync }: Entry) {
+  return matches(
+    search,
+    connection,
+    connector,
+    connectorName(connector, sync?.format),
+    resource,
+    sync?.destination,
+    sync?.latest_run?.file_name,
+  );
 }

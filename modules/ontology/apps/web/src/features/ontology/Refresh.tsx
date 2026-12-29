@@ -54,6 +54,7 @@ const reasons: Record<RefreshBlocker["reason"], string> = {
   expired_input: "Input exceeded its age limit",
   definition_changed: "Definition changed",
   missing_parent_policy: "Missing refresh policy",
+  missing_parameter: "Needs a value for every run",
 };
 
 function changes(decision: RefreshDecision) {

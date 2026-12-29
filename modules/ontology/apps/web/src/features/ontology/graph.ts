@@ -1,9 +1,10 @@
 import { Graph, layout } from "@dagrejs/dagre";
 import type { Edge, Node } from "@xyflow/react";
-import type { PipelineSpec } from "@/api/generated";
+import type { PipelineSpec, PythonPlan, PythonStep } from "@/api/generated";
 import type { coverage, Sources } from "./mapping";
 
-export type Operation = PipelineSpec["steps"][number];
+type TypedStep = PipelineSpec["steps"][number];
+export type Operation = TypedStep | PythonStep;
 export type Tone = "source" | "transform" | "join" | "aggregate" | "sql" | "output" | "empty";
 type Step =
   | { kind: "source"; table: string }
@@ -21,6 +22,8 @@ const comparisons = { eq: "=", ne: "≠", gt: ">", gte: "≥", lt: "<", lte: "�
 /** State what one step does without repeating its name. */
 export function explain(step: Operation): string {
   switch (step.operation) {
+    case "python":
+      return step.description ?? "Python transform";
     case "filter":
       return typeof step.value === "boolean"
         ? step.field + (step.comparison === "ne" ? " is not " : " is ") + step.value
@@ -61,15 +64,15 @@ export function origin(step: Operation, field: string): string | undefined {
     return "Converted to " + step.target;
 }
 
-const single = (step: Operation) => step.operation !== "join" && step.operation !== "group";
+const single = (step: TypedStep) => step.operation !== "join" && step.operation !== "group";
 
 /** Consecutive row-by-row steps share a card, provided nothing else reads the rows in between. */
-export function chains(spec: PipelineSpec): Operation[][] {
+export function chains(spec: PipelineSpec): TypedStep[][] {
   const readers = new Map<string, number>();
   for (const step of spec.steps)
     for (const name of step.operation === "join" ? [step.input, step.right] : [step.input])
       readers.set(name, (readers.get(name) ?? 0) + 1);
-  const result: Operation[][] = [];
+  const result: TypedStep[][] = [];
   for (const step of spec.steps) {
     const chain = result.find((steps) => steps.at(-1)!.id === step.input);
     const open = chain && single(step) && single(chain[0]) && readers.get(step.input) === 1;
@@ -85,7 +88,8 @@ export function height({ ports, lines, kind }: Pick<PipelineNode["data"], "ports
   return CARD.header + rows * CARD.row + (kind === "definition" ? 4 : 10);
 }
 
-export function pipelineGraph(inputs: ReturnType<typeof coverage>["inputs"], sources: Sources, spec?: PipelineSpec | null) {
+type Logic = { spec?: PipelineSpec | null; plan?: PythonPlan | null };
+export function pipelineGraph(inputs: ReturnType<typeof coverage>["inputs"], sources: Sources, { spec, plan }: Logic = {}) {
   const nodes: PipelineNode[] = [];
   const edges: Edge[] = [];
 
@@ -107,7 +111,7 @@ export function pipelineGraph(inputs: ReturnType<typeof coverage>["inputs"], sou
     return id;
   }
 
-  // Without a spec the logic is installed SQL, which may read any input.
+  // Without a spec or a plan the logic is installed SQL, which may read any input.
   const read = new Set(spec?.steps.flatMap((step) => (step.operation === "join" ? [step.input, step.right] : [step.input])));
   const checked = (name: string) =>
     spec
@@ -142,6 +146,7 @@ export function pipelineGraph(inputs: ReturnType<typeof coverage>["inputs"], sou
     for (const parent of references) connect("map:" + parent, id, "reference-" + parent, true);
   }
 
+  let result: string;
   if (spec) {
     const groups = chains(spec);
     const node = (name: string) => {
@@ -162,14 +167,22 @@ export function pipelineGraph(inputs: ReturnType<typeof coverage>["inputs"], sou
       } else add(id, tone, { kind: "step", steps }, [{ id: "input", label: "Dataset" }], lines);
       connect(node(first.input), id, "input", pending.has(first.input));
     }
-    add("definition", "output", { kind: "definition" }, [{ id: "result", label: "Dataset" }]);
-    connect(node(spec.output.step), "definition", "result");
+    result = node(spec.output.step);
+  } else if (plan) {
+    const node = (name: string) => (plan.steps.some((step) => step.id === name) ? "step:" + name : "map:" + name);
+    for (const step of plan.steps) {
+      const id = "step:" + step.id;
+      add(id, "transform", { kind: "step", steps: [step] }, step.inputs.map((name) => ({ id: name, label: name })), [explain(step)]);
+      for (const name of step.inputs) connect(node(name), id, name, pending.has(name));
+    }
+    result = node(plan.output);
   } else {
     add("query", "sql", { kind: "query" }, inputs.map(({ name }) => ({ id: name, label: name })), ["Steps not available"]);
     for (const { name } of inputs) connect("map:" + name, "query", name, pending.has(name));
-    add("definition", "output", { kind: "definition" }, [{ id: "result", label: "Dataset" }]);
-    connect("query", "definition", "result");
+    result = "query";
   }
+  add("definition", "output", { kind: "definition" }, [{ id: "result", label: "Dataset" }]);
+  connect(result, "definition", "result");
   return { nodes: arrange(nodes, edges), edges };
 }
 

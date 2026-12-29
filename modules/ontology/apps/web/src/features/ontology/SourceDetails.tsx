@@ -9,7 +9,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { connectionName, connectorName, SourceIcon } from "./ingestion";
+import { connectionName, connectorName, delivery, SourceIcon } from "./ingestion";
 import { age } from "./Refresh";
 import { sameSnapshot } from "./mapping";
 import { ErrorNotice, Loading, title } from "./shared";
@@ -109,10 +109,10 @@ export function SourceDetails({ sync, published, publication, policy, close }: D
   );
   const rows = [
     ["Connection", sync.connection],
-    ["Resource", sync.resource],
+    [sync.connector === "files" ? "Resource" : "Table", sync.resource],
     ...(sync.sheet ? [["Worksheet", sync.sheet]] : []),
     ["Raw table", sync.destination],
-    ["Delivery", sync.mode === "incremental" ? "Incremental" : "Full replacement"],
+    ["Delivery", delivery(sync)],
     ...(batch
       ? [["Committed position", sync.latest_run?.status === "succeeded" ? batch.through : batch.after]]
       : sync.extraction_group

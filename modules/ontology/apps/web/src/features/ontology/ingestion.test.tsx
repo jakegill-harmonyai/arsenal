@@ -1,12 +1,23 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
 import type { SyncRead } from "@/api/generated";
 import { getConnectionsOptions, getSyncsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { inventory, originsFor } from "./ingestion";
 import { SourceDetails } from "./SourceDetails";
 import Connections from "./Connections";
 
+const completed = {
+  status: "succeeded" as const,
+  attempt: 1,
+  error: null,
+  file_name: null,
+  file_size: null,
+  file_sha256: null,
+  started_at: null,
+  finished_at: null,
+  row_count: null,
+};
 const checkpoint = { table: "raw.cells", uuid: "cells-uuid", snapshot_id: "2" };
 const sync: SyncRead = {
   name: "copy_cells",
@@ -143,4 +154,95 @@ test("a failed change batch keeps the previous position visible", () => {
   expect(panel.getByText("Position 71 → 76")).toBeTruthy();
   expect(panel.getByText("Batch #8")).toBeTruthy();
   expect(panel.getByText("Invalid key")).toBeTruthy();
+});
+
+const route = {
+  view: "connections" as const,
+  section: "Discover" as const,
+  node: "",
+  resource: "",
+  dataset: "",
+  pipeline: "",
+};
+const run = {
+  id: 1,
+  ...completed,
+  sync: sync.name,
+  request_id: "run",
+  output: null,
+  created_at: "2026-01-01T00:00:00Z",
+};
+const plant = { name: "plant", connector: "postgresql", resources: ["cells", "lines"] };
+
+function openConnections(changes: { connection?: string; sync?: string } = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const lines = { ...sync, name: "copy_lines", resource: "lines", destination: "raw.lines" };
+  client.setQueryData(getSyncsOptions().queryKey, [
+    { ...sync, latest_run: { ...run, status: "failed" as const } },
+    { ...lines, latest_run: { ...run, id: 2, sync: lines.name } },
+    file,
+  ]);
+  client.setQueryData(getConnectionsOptions().queryKey, [plant, connection, { name: "empty", connector: "mssql", resources: [] }]);
+  client.setQueryData(["sync-history", file.name, undefined, undefined], { pages: [[]], pageParams: [undefined] });
+  const navigate = vi.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <Connections items={[]} route={{ ...route, ...changes }} navigate={navigate} />
+    </QueryClientProvider>,
+  );
+  return navigate;
+}
+
+test("each connected system is listed once with its tables and failures", () => {
+  const navigate = openConnections();
+  const [, empty, database, uploads] = screen.getAllByRole("row");
+  expect(screen.getAllByRole("row")).toHaveLength(4);
+  expect(within(empty).getByText("0 tables")).toBeTruthy();
+  expect(within(database).getByText("2 tables")).toBeTruthy();
+  expect(within(database).getByText("Failed 1")).toBeTruthy();
+  expect(within(database).getByText("Succeeded 1")).toBeTruthy();
+  expect(within(uploads).getByText("2 resources")).toBeTruthy();
+  fireEvent.click(within(database).getByText("2 tables"));
+  expect(navigate).toHaveBeenCalledWith({ view: "connections", connection: "plant", sync: "" });
+});
+
+test("a search finds the connection that holds a table", () => {
+  openConnections();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "raw.lines" } });
+  expect(screen.getAllByRole("row")).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "Plant" })).toBeTruthy();
+});
+
+test("a connection shows only its own syncs", () => {
+  const navigate = openConnections({ connection: "plant" });
+  expect(screen.getByRole("heading", { name: "Plant" })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Table" })).toBeTruthy();
+  expect(screen.queryByRole("columnheader", { name: "Connection" })).toBeNull();
+  expect(screen.getAllByRole("row")).toHaveLength(3);
+  fireEvent.click(screen.getByRole("button", { name: "Lines" }));
+  expect(navigate).toHaveBeenLastCalledWith({ view: "connections", connection: "plant", sync: "copy_lines" });
+  fireEvent.click(screen.getByRole("button", { name: "Back to connections" }));
+  expect(navigate).toHaveBeenLastCalledWith({ view: "connections", connection: "", sync: "" });
+});
+
+test("the whole row opens a sync, and a resource without one opens nothing", () => {
+  const navigate = openConnections({ connection: "uploads" });
+  fireEvent.click(screen.getByText("No sync"));
+  expect(screen.queryByRole("button", { name: "Shifts" })).toBeNull();
+  expect(navigate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("raw.orders"));
+  expect(navigate).toHaveBeenCalledExactlyOnceWith({ view: "connections", connection: "uploads", sync: file.name });
+});
+
+test("a link to a sync opens its connection and closing the panel stays there", () => {
+  const navigate = openConnections({ sync: file.name });
+  expect(screen.getByRole("heading", { name: "Uploads", hidden: true })).toBeTruthy();
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+  expect(navigate).toHaveBeenCalledWith({ view: "connections", connection: "uploads", sync: "" });
+});
+
+test("a connection that no longer exists is reported beside the list", () => {
+  openConnections({ connection: "retired" });
+  expect(screen.getByText("This connection is unavailable.")).toBeTruthy();
+  expect(screen.getByRole("table", { name: "Connections" })).toBeTruthy();
 });

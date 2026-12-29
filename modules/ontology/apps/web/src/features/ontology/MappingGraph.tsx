@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { GraphCanvas } from "./GraphCanvas";
 import { connectionName, connectorName } from "./ingestion";
-import { describe, type coverage, type Sources } from "./mapping";
+import { describe, publisher, type coverage, type Sources } from "./mapping";
 import { CARD, findNode, height, related, type pipelineGraph, type PipelineNode, type PortLabel, type Tone } from "./graph";
 import { outputIcons, title, useSource } from "./shared";
 
@@ -154,18 +154,19 @@ function SourceCard({ id, data, table }: { id: string; data: PipelineNode["data"
   const sync = origins.get(table);
   const meta = useSource(table, false);
   const connector = sync && connectorName(sync.connector, sync.format);
+  const published = publisher(table);
   return (
     <Card
       {...{ id, data }}
-      name={sync ? title(sync.resource) : table}
+      name={sync ? title(sync.resource) : published ? title(published) : table}
       label={"Inspect " + table}
-      hint={sync ? table + " from " + connectionName(sync.connection) : table}
+      hint={sync ? table + " from " + connectionName(sync.connection) : published ? "The current result of " + published : table}
       closing={
         <span className="truncate">
           {meta.error
             ? "Schema unavailable"
             : meta.data
-              ? [plural(Object.keys(meta.data.fields).length, "column"), connector].filter(Boolean).join(" · ")
+              ? [plural(Object.keys(meta.data.fields).length, "column"), connector ?? (published && "Pipeline result")].filter(Boolean).join(" · ")
               : "Reading schema…"}
         </span>
       }
@@ -221,7 +222,8 @@ function StepNode({ id, data }: NodeProps<PipelineNode>) {
       const last = data.steps.at(-1)!;
       const first = data.steps[0];
       const filtered = data.steps.some((step) => step.operation === "filter" || (step.operation === "project" && step.distinct));
-      const text = size(Object.keys(steps[last.id]?.fields ?? {}).length, rows[last.id], filtered ? rows[first.input] : undefined);
+      const before = filtered && "input" in first ? rows[first.input] : undefined;
+      const text = size(Object.keys(steps[last.id]?.fields ?? {}).length, rows[last.id], before);
       return (
         <Card
           {...{ id, data }}

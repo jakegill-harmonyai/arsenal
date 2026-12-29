@@ -11,8 +11,10 @@ import {
   List,
   Network,
   Search,
+  Table2,
   Workflow,
 } from "lucide-react";
+import type { DatasetRead } from "@/api/generated";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -33,7 +35,9 @@ const icons = {
   Properties: List,
   "Link types": Link2,
   Interfaces: Braces,
+  Datasets: Table2,
 };
+const Datasets = lazy(() => import("./Datasets"));
 const RelationshipGraph = lazy(() => import("./RelationshipGraph"));
 
 function PropertyTable({
@@ -120,7 +124,13 @@ function Empty() {
   );
 }
 
-export function Definitions({ items, route, navigate, links }: ViewProps & { links: ObjectLink[] }) {
+export function Definitions({
+  items,
+  route,
+  navigate,
+  links,
+  datasets,
+}: ViewProps & { links: ObjectLink[]; datasets: DatasetRead[] }) {
   const [search, setSearch] = useState("");
   const objects = items.filter((d) => d.kind === "Object type");
   const interfaces = [...new Set(objects.flatMap((d) => d.interfaces))];
@@ -130,6 +140,7 @@ export function Definitions({ items, route, navigate, links }: ViewProps & { lin
     Properties: objects.reduce((n, d) => n + Object.keys(d.pipeline.output.fields).length, 0),
     "Link types": links.length,
     Interfaces: interfaces.length,
+    Datasets: datasets.length,
   };
   const section = route.section;
   const current = items.find((d) => d.pipeline.id === route.pipeline && (!route.resource || d.name === route.resource));
@@ -178,6 +189,12 @@ export function Definitions({ items, route, navigate, links }: ViewProps & { lin
       />
     );
   }
+  const results = (
+    <Suspense fallback={<Loading />}>
+      <Datasets datasets={datasets} selected={route.dataset} search={search} navigate={navigate} />
+    </Suspense>
+  );
+  if (section === "Datasets" && route.dataset) return results;
   const showLinks = links.filter(({ from, to, output, link }) =>
     matches(
       search,
@@ -315,6 +332,8 @@ export function Definitions({ items, route, navigate, links }: ViewProps & { lin
         );
       case "Properties":
         return <PropertyTable items={objects} term={search} open={open} />;
+      case "Datasets":
+        return results;
     }
   }
   return (
@@ -332,7 +351,7 @@ export function Definitions({ items, route, navigate, links }: ViewProps & { lin
                   variant={s === section ? "secondary" : "ghost"}
                   className="h-9 w-full justify-start font-normal"
                   aria-current={section === s ? "page" : undefined}
-                  onClick={() => navigate({ pipeline: "", section: s })}
+                  onClick={() => navigate({ pipeline: "", dataset: "", section: s })}
                 >
                   <Icon />
                   {s}
@@ -360,7 +379,13 @@ export function Definitions({ items, route, navigate, links }: ViewProps & { lin
             />
           </div>
         </header>
-        {resources()}
+        {!items.length && section !== "Datasets" ? (
+          <p role="status" className="py-8 text-muted-foreground">
+            No ontology definitions yet.
+          </p>
+        ) : (
+          resources()
+        )}
       </div>
     </div>
   );

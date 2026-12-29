@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import type { RunRead } from "@/api/generated";
+import type { RunDetailRead, RunRead } from "@/api/generated";
 import { getRunOptions, getRunsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,13 @@ import { Results } from "./Preview";
 export function running(run?: RunRead) {
   return run?.status === "queued" || run?.status === "running";
 }
+
+function Parameters({ values = {} }: { values: RunDetailRead["parameters"] }) {
+  const parameters = Object.entries(values);
+  if (!parameters.length) return null;
+  return <p className="text-xs">{parameters.map(([name, value]) => title(name) + " " + value).join(" · ")}</p>;
+}
+
 type HistoryProps = Omit<RefreshContext, "selectRun"> & { path: Scope; close: () => void };
 export function RunHistory({ path, close, ...context }: HistoryProps) {
   const [selected, setSelected] = useState<number>();
@@ -85,6 +92,7 @@ export function RunHistory({ path, close, ...context }: HistoryProps) {
                   · {date(run.created_at)}
                 </span>
               </div>
+              <Parameters values={run.parameters} />
               {run.error && <ErrorNotice error={run.error} />}
               {run.retry_at ? (
                 <p>Retry after {new Date(run.retry_at).toLocaleString()}</p>

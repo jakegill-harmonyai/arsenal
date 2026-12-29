@@ -70,7 +70,11 @@ function ColumnList({ columns }: { columns: Column[] }) {
               <span className="block truncate font-medium">{name}</span>
               {note && <span className="block truncate text-muted-foreground">{note}</span>}
             </span>
-            <span className="shrink-0 text-muted-foreground">{type}</span>
+            <span className="max-w-28 truncate text-muted-foreground" title={type}>
+              {type
+                .replace(/^Decimal\(precision=(\d+), scale=(\d+)\)$/, "Decimal($1, $2)")
+                .replace(/^Datetime\(time_unit='(\w+)', time_zone=None\)$/, "Datetime($1)")}
+            </span>
           </li>
         ))}
         {!shown.length && <li className="px-3 py-2 text-xs text-muted-foreground">No matching columns</li>}

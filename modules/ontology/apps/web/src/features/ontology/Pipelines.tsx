@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Database, History, Plug, Table2 } from "lucide-react";
+import { ArrowUpRight, History, Plug, Table2 } from "lucide-react";
 import type { PipelineDefinition, SyncRead } from "@/api/generated";
 import { inspectPipelineOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
@@ -52,11 +52,10 @@ export default function Pipelines({ items, route, navigate, pipeline }: Props) {
   const graph = query.data;
   const stats = coverage(pipeline, graph?.sources ?? {});
   const inspection = useQuery({ ...inspectPipelineOptions({ path: { pipeline: pipeline.id } }), staleTime: 30000 });
-  const spec = inspection.data?.spec;
   const steps = inspection.data?.steps ?? {};
   const syncs = useSyncs();
   const origins = originsFor(syncs.data ?? [], graph?.run?.inputs);
-  const topology = pipelineGraph(stats.inputs, graph?.sources ?? {}, spec);
+  const topology = pipelineGraph(stats.inputs, graph?.sources ?? {}, inspection.data);
   const node = findNode(topology.nodes, route.node);
   const selection = node?.data;
   // A card can hold several steps. The link names the one to preview.
@@ -85,10 +84,6 @@ export default function Pipelines({ items, route, navigate, pipeline }: Props) {
           <Button variant="ghost" size="sm" onClick={() => navigate({ view: "connections" })}>
             <Plug />
             Connections
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => navigate({ view: "datasets" })}>
-            <Database />
-            Datasets
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setDialog("history")}>
             <History />
@@ -152,7 +147,11 @@ export default function Pipelines({ items, route, navigate, pipeline }: Props) {
             select={open}
           >
             {selection && (
-              <Preview key={route.node} {...{ path, pipeline, graph, selection, step, steps }} incomplete={!!stats.missing.length} />
+              <Preview
+                key={JSON.stringify([route.node, syncs.data?.map((s) => s.checkpoint?.snapshot_id)])}
+                {...{ path, pipeline, graph, selection, step, steps }}
+                incomplete={!!stats.missing.length}
+              />
             )}
           </PipelinePreview>
           {sync && route.node.startsWith("origin:") && (
