@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -10,7 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Name = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$", max_length=63)]
 TableName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")]
+# A column keeps the name its source system gave it. Only a pipeline's own names are normalized.
+ColumnName = Annotated[str, Field(pattern=r"^[^\x00-\x1f]+$", max_length=128)]
 Kind = Literal["string", "int", "instant", "boolean", "decimal"]
+# A source may also hold these. A timestamp has no time zone, so a pipeline must turn it into an instant before publishing it.
+InputKind = Kind | Literal["timestamp", "date", "double"]
 UnitCode = Annotated[str, Field(pattern=r"^\S+$", max_length=64)]
 
 
@@ -45,6 +50,9 @@ class Relation(Model):
 
 
 class Input(Relation):
+    fields: dict[ColumnName, InputKind]
+    key: list[ColumnName] = Field(min_length=1)
+    nullable: list[ColumnName] = []
     optional: bool = False
     references: dict[Name, list[Name]] = {}
 
@@ -144,7 +152,35 @@ class QueryPlan(Model):
     conversions: dict[Name, Conversion] = Field(default_factory=dict, exclude_if=lambda value: not value)
 
 
-EngineName = Literal["duckdb", "spark"]
+class PythonStep(Model):
+    operation: Literal["python"]
+    id: Name
+    inputs: list[Name] = Field(min_length=1)
+    # The columns this step returns and their types, to show beside its rows.
+    fields: dict[ColumnName, str] = Field(default_factory=dict)
+    description: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class PythonPlan(Model):
+    """A reviewed image and the steps it declares. The code runs only inside that image."""
+
+    # The digest fixes the code, its packages and its Python version. A tag could move.
+    image: str = Field(pattern=r"^([a-z0-9][a-z0-9._:/-]*@)?sha256:[0-9a-f]{64}$")
+    project: str = Field(pattern=r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")
+    steps: list[PythonStep] = Field(min_length=1, max_length=64)
+    output: Name
+    # Values chosen for each run and recorded with it, such as the day to plan for.
+    parameters: dict[Name, Literal["date", "datetime", "int", "str"]] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    # Dates that take the day the run was submitted, in UTC, when nobody chooses one.
+    defaults: dict[Name, Literal["today"]] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    # The language models its transforms may ask. The installation makes every call.
+    models: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+
+
+# Core fills this parameter with the time a run was submitted.
+SUBMITTED_AT = "refreshed_at"
+
+EngineName = Literal["duckdb", "spark", "python"]
 
 
 class PipelineDefinition(Model):
@@ -154,7 +190,7 @@ class PipelineDefinition(Model):
     name: Name
     version: int = Field(gt=0)
     inputs: dict[Name, Input] = Field(min_length=1)
-    query: Annotated[str, Field(min_length=1)] | QueryPlan
+    query: Annotated[str, Field(min_length=1)] | QueryPlan | PythonPlan
     output: Relation
     engines: list[EngineName] | None = Field(default=None, min_length=1, exclude_if=lambda value: value is None)
 
@@ -167,6 +203,8 @@ class PipelineDefinition(Model):
         '''Object links, measures and references must agree with the declared relations.'''
         if isinstance(self.query, str) and self.engines is None:
             raise ValueError("Installed SQL must declare compatible engines")
+        if isinstance(self.query, PythonPlan):
+            self._refuse_invalid_steps(self.query)
         if self.interface and (
             self.output.key != ["ref"] or any(self.output.fields.get(name) != "string" or name in self.output.nullable for name in ("ref", "label"))
         ):
@@ -188,23 +226,42 @@ class PipelineDefinition(Model):
                     raise ValueError(f"{name} must reference a compatible, required key of {target}")
         return self
 
+    def _refuse_invalid_steps(self, plan: PythonPlan) -> None:
+        available = set(self.inputs)
+        for step in plan.steps:
+            if step.id in available or set(step.inputs) - available:
+                raise ValueError(f"{step.id}: duplicate step or unknown input")
+            available.add(step.id)
+        if plan.output not in available - self.inputs.keys():
+            raise ValueError(f"Unknown output step {plan.output}")
+        if undated := sorted(name for name in plan.defaults if plan.parameters.get(name) != "date"):
+            raise ValueError(f"Only a date parameter can default to today, not {undated}")
+        if self.engines is not None:
+            raise ValueError("A Python pipeline always runs in its own image")
+
 
 class Interval(Model):
-    at: Name
-    start: Name
-    end: Name
+    at: ColumnName
+    start: ColumnName
+    end: ColumnName
 
 
 class Lookup(Model):
     table: TableName
-    match: dict[Name, Name] = Field(min_length=1)
-    columns: dict[Name, Name] = Field(min_length=1)
+    match: dict[ColumnName, ColumnName] = Field(min_length=1)
+    columns: dict[ColumnName, ColumnName] = Field(min_length=1)
     effective: Interval | None = None
 
 
+# Every pipeline's current result is a table in this namespace, named after the pipeline.
+PUBLISHED = "published."
+
+
 class Source(Model):
+    """A raw table, or the published result of another pipeline. A pipeline that names itself reads its previous result."""
+
     table: TableName
-    columns: dict[Name, Name] = Field(min_length=1)
+    columns: dict[ColumnName, ColumnName] = Field(min_length=1)
     lookups: list[Lookup] = []
 
 
@@ -232,6 +289,20 @@ class Binding(Model):
                 fields.extend(lookup.columns)
             if set(fields) != spec.fields.keys() or len(fields) != len(set(fields)):
                 raise ValueError(f"{name} must map each field exactly once: {sorted(spec.fields)}")
+            own = PUBLISHED + pipeline.name
+            if any(lookup.table == own for lookup in source.lookups) or (source.table == own and not spec.optional):
+                raise ValueError(f"{name} must be optional. A first run has no previous result")
+
+    @property
+    def previous(self) -> str:
+        """The name under which this pipeline would read its own last result."""
+        return PUBLISHED + self.pipeline.partition("@")[0]
+
+    def pinned(self, inputs: Collection[str]) -> Binding:
+        """Leave out a previous result that did not exist when the run was submitted. Anything else missing is an error."""
+        if self.previous in inputs:
+            return self
+        return self.model_copy(update={"sources": {name: item for name, item in self.sources.items() if item.table != self.previous}})
 
 
 class DuckDB(Model):
@@ -245,8 +316,21 @@ class Spark(Model):
     endpoint_env: str = Field(default="SPARK_REMOTE", pattern=r"^[A-Z][A-Z0-9_]*$")
 
 
+class Python(Model):
+    """Limits for one container. The image itself belongs to each pipeline definition."""
+
+    engine: Literal["python"]
+    cpus: int = Field(default=2, ge=1, le=64)
+    memory_gb: int = Field(default=1, ge=1, le=256)
+    # Time spent on the pipeline's own work. Waiting for a model does not count.
+    seconds: int = Field(default=120, ge=1, le=86400)
+
+
+Runtime = DuckDB | Spark | Python
+
+
 class Runtimes(Model):
-    installed: dict[Name, Annotated[DuckDB | Spark, Field(discriminator="engine")]]
+    installed: dict[Name, Annotated[Runtime, Field(discriminator="engine")]]
     default: Name | None = None
 
     @model_validator(mode="after")
@@ -255,10 +339,16 @@ class Runtimes(Model):
             raise ValueError(f"Default runtime {self.default!r} is not installed")
         return self
 
-    def selection(self, requested: str | None = None) -> str:
+    def selection(self, requested: str | None = None, pipeline: PipelineDefinition | None = None) -> str:
         """Keep existing local inventories compatible. Never guess between multiple providers."""
         if requested is not None:
             return requested
+        if pipeline and isinstance(pipeline.query, PythonPlan):
+            # The default runs queries. It cannot run an image.
+            names = [name for name, config in self.installed.items() if config.engine == "python"]
+            if len(names) != 1:
+                raise ValueError(f"Select one of the runtimes that run images: {sorted(names)}")
+            return names[0]
         if self.default is not None:
             return self.default
         if len(self.installed) == 1:
@@ -270,9 +360,11 @@ class Runtimes(Model):
     def engines_for(self, pipeline: PipelineDefinition) -> list[EngineName]:
         """Only installed adapters can offer execution. SQL files may further restrict compatibility."""
         engines = dict.fromkeys(config.engine for config in self.installed.values())
-        return [name for name in engines if pipeline.engines is None or name in pipeline.engines]
+        if isinstance(pipeline.query, PythonPlan):
+            return [name for name in engines if name == "python"]
+        return [name for name in engines if name != "python" and (pipeline.engines is None or name in pipeline.engines)]
 
-    def resolve(self, name: str, pipeline: PipelineDefinition) -> DuckDB | Spark:
+    def resolve(self, name: str, pipeline: PipelineDefinition) -> Runtime:
         '''Only installed runtimes supported by the pipeline may execute it.'''
         config = self.installed.get(name)
         if not config or config.engine not in self.engines_for(pipeline):
@@ -286,6 +378,13 @@ class Snapshot(Model):
     snapshot_id: int
 
 
+class Sample(Model):
+    """The first rows of one step, kept because only the image can compute them again."""
+
+    fields: list[str]
+    rows: list[dict[str, str | int | float | bool | None]]
+
+
 class Run(Model):
     id: str
     pipeline: PipelineDefinition
@@ -297,4 +396,6 @@ class Run(Model):
     inputs: dict[str, Snapshot]
     output: Snapshot | None = None
     replay_of: str | None = None
+    parameters: dict[str, str] = Field(default_factory=dict, exclude_if=lambda value: not value)
     rows: dict[str, int] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    samples: dict[str, Sample] = Field(default_factory=dict, exclude_if=lambda value: not value)

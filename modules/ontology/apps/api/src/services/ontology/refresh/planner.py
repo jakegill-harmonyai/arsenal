@@ -1,10 +1,10 @@
 """Plan refreshes from one immutable view of bindings, checkpoints and publications."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from graphlib import CycleError, TopologicalSorter
 
-from ontology.iceberg import tables
+from ontology.iceberg import raw_tables
 from ontology.model import Binding, Snapshot
 from src.schemas.ontology.refresh import RefreshBlocker, RefreshDecision
 
@@ -39,12 +39,14 @@ class Target:
     stopped: RunEvidence | None = None
     verified: bool = True
     blockers: tuple[RefreshBlocker, ...] = ()
+    # The pipeline's own previous result. It never makes a new refresh necessary.
+    history: dict[str, Snapshot] = field(default_factory=dict)
 
 
 def selected_inputs(target: Target, targets: dict[str, Target], sources: dict[str, SourceState]) -> dict[str, Snapshot]:
     """Return only real committed pins, including when some required inputs are unavailable."""
-    inputs = {}
-    for table in tables(target.binding):
+    inputs = dict(target.history)
+    for table in raw_tables(target.binding):
         source = sources.get(table)
         if source and source.checkpoint is not None:
             inputs[table] = source.checkpoint
@@ -84,7 +86,7 @@ def _decide(
     name = target.binding.pipeline
     published = target.publication
     previous = published.inputs if published else {}
-    raw = tables(target.binding)
+    raw = raw_tables(target.binding)
     affected = set(raw).intersection(simulated)
     blockers = list(target.blockers)
     inputs = selected_inputs(target, targets, sources)

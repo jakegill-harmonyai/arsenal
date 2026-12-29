@@ -1,0 +1,46 @@
+[project]
+name = "industrialize-ontology-pipelines"
+version = "0.3.0"
+description = "Typed Polars pipeline authoring for Ontology"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = ["polars>=1.35,<2", "pydantic>=2.11,<3", "shipyard-ontology"]
+
+[project.optional-dependencies]
+codegen = ["pyiceberg>=0.12,<0.13"]
+
+[project.scripts]
+ontology-types = "industrialize.ontology.pipelines.codegen:types_main"
+ontology-inputs = "industrialize.ontology.pipelines.codegen:main"
+ontology-datasets = "industrialize.ontology.pipelines.codegen:datasets_main"
+
+[dependency-groups]
+dev = [
+    "industrialize-ontology-pipelines[codegen]",
+    "pyright>=1.1.405",
+    "pytest>=8.4",
+    "ruff>=0.12",
+]
+
+[tool.uv.sources]
+shipyard-ontology = { path = "../../api", editable = true }
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "industrialize.ontology.pipelines"
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["industrialize.ontology.pipelines.Column"]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+include = ["src", "tests"]
+pythonVersion = "3.13"
+typeCheckingMode = "standard"
+
+[tool.ruff]
+line-length = 120

@@ -4,9 +4,11 @@ import csv
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import date, datetime, time
 from itertools import chain
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from zipfile import ZipFile
 
 import pyarrow as pa
@@ -17,7 +19,7 @@ from sqlalchemy.engine import Connection as SQLSession
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
 
-from .model import Model, Name
+from .model import ColumnName, Model, Name
 
 os.environ.setdefault("RUNTIME__DLTHUB_TELEMETRY", "false")
 
@@ -63,6 +65,33 @@ class FileConnection(Model):
 
 
 Connection = Annotated[SQLConnection | FileConnection, Field(discriminator="connector")]
+
+
+class Since(Model):
+    """Leave out rows dated before this day, such as years an application never uses."""
+
+    column: ColumnName
+    day: Annotated[date, Field(strict=False)]
+
+
+@dataclass(frozen=True)
+class Selection:
+    """The part of a relation one extraction reads."""
+
+    since: Since | None = None
+    cursor: str | None = None
+    after: Any = None
+
+    @property
+    def columns(self) -> set[str]:
+        return {name for name in (self.cursor, self.since and self.since.column) if name}
+
+    def __call__(self, query, table, *_):
+        if self.since:
+            column = table.columns[self.since.column]
+            # SQLite accepts only a full timestamp for a timestamp column.
+            query = query.where(column >= (datetime.combine(self.since.day, time()) if column.type.python_type is datetime else self.since.day))
+        return query if self.after is None else query.where(table.columns[self.cursor] > self.after)
 
 
 def _engine(config: SQLConnection | SQLProfile):
@@ -113,7 +142,7 @@ def consistent_read(config: SQLConnection, resources: list[str]) -> Iterator[SQL
 
 
 @contextmanager
-def _relation(config: SQLConnection, resource: str, session: SQLSession | None = None):
+def _relation(config: SQLConnection, resource: str, session: SQLSession | None = None, selection: Selection | None = None):
     from dlt.sources.sql_database import TableLoader, sql_table
 
     class SnapshotLoader(TableLoader):
@@ -132,6 +161,7 @@ def _relation(config: SQLConnection, resource: str, session: SQLSession | None =
             backend="pyarrow",
             reflection_level="full_with_precision",
             chunk_size=BATCH_SIZE,
+            query_adapter_callback=selection,
         )
     finally:
         engine.dispose()
@@ -190,13 +220,20 @@ def _excel(path: Path, sheet: str | None) -> pa.Table:
 
 @contextmanager
 def read(
-    config: SQLConnection | FileConnection, resource: str, path: Path | None = None, *, session: SQLSession | None = None
+    config: SQLConnection | FileConnection,
+    resource: str,
+    path: Path | None = None,
+    *,
+    session: SQLSession | None = None,
+    selection: Selection | None = None,
 ) -> Iterator[pa.RecordBatchReader]:
     """Keep the underlying cursor or file open until the Iceberg writer finishes."""
     if isinstance(config, SQLConnection):
         from dlt.common.libs.pyarrow import columns_to_arrow
 
-        with _relation(config, resource, session) as table:
+        with _relation(config, resource, session, selection) as table:
+            if selection and (unknown := selection.columns - table.columns.keys()):
+                raise SourceError(f"Unknown source columns {sorted(unknown)}")
 
             def empty_schema():
                 schema = columns_to_arrow(table.columns, None, "UTC")

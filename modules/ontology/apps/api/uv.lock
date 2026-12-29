@@ -1071,21 +1071,10 @@ wheels = [
 name = "shipyard-ontology"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "service"]
 dependencies = [
-    { name = "defusedxml" },
-    { name = "dlt", extra = ["parquet", "sql-database"] },
-    { name = "duckdb" },
-    { name = "fastapi" },
-    { name = "openpyxl" },
-    { name = "psycopg", extra = ["binary"] },
-    { name = "pyarrow" },
     { name = "pydantic" },
-    { name = "pyiceberg", extra = ["pyarrow", "sql-sqlite"] },
-    { name = "pymssql" },
-    { name = "pymysql", extra = ["rsa"] },
     { name = "pyyaml" },
-    { name = "sqlalchemy" },
-    { name = "uvicorn" },
 ]
 
 [package.optional-dependencies]
@@ -1099,24 +1088,27 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+service = [
+    { name = "defusedxml" },
+    { name = "dlt", extra = ["parquet", "sql-database"] },
+    { name = "duckdb" },
+    { name = "fastapi" },
+    { name = "openpyxl" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pyarrow" },
+    { name = "pyiceberg", extra = ["pyarrow", "sql-sqlite"] },
+    { name = "pymssql" },
+    { name = "pymysql", extra = ["rsa"] },
+    { name = "requests" },
+    { name = "sqlalchemy" },
+    { name = "uvicorn" },
+]
 
 [package.metadata]
 requires-dist = [
-    { name = "defusedxml", specifier = ">=0.7.1,<1" },
-    { name = "dlt", extras = ["parquet", "sql-database"], specifier = ">=1.33,<2" },
-    { name = "duckdb", specifier = ">=2.0.1,<2.1" },
-    { name = "fastapi", specifier = ">=0.141.1" },
-    { name = "openpyxl", specifier = ">=3.1.5,<4" },
-    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
-    { name = "pyarrow", specifier = ">=26,<27" },
     { name = "pydantic", specifier = ">=2.11,<3" },
-    { name = "pyiceberg", extras = ["pyarrow", "sql-sqlite"], specifier = ">=0.12,<0.13" },
-    { name = "pymssql", specifier = ">=2.3.5,<3" },
-    { name = "pymysql", extras = ["rsa"], specifier = ">=1.1.2,<2" },
     { name = "pyspark-client", marker = "extra == 'spark'", specifier = ">=4.1,<4.2" },
     { name = "pyyaml", specifier = ">=6,<7" },
-    { name = "sqlalchemy", specifier = ">=2.0.51,<2.1" },
-    { name = "uvicorn", specifier = ">=0.34" },
 ]
 provides-extras = ["spark"]
 
@@ -1125,6 +1117,21 @@ dev = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "pytest", specifier = ">=8.4" },
     { name = "ruff", specifier = ">=0.12" },
+]
+service = [
+    { name = "defusedxml", specifier = ">=0.7.1,<1" },
+    { name = "dlt", extras = ["parquet", "sql-database"], specifier = ">=1.33,<2" },
+    { name = "duckdb", specifier = ">=2.0.1,<2.1" },
+    { name = "fastapi", specifier = ">=0.141.1" },
+    { name = "openpyxl", specifier = ">=3.1.5,<4" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "pyarrow", specifier = ">=26,<27" },
+    { name = "pyiceberg", extras = ["pyarrow", "sql-sqlite"], specifier = ">=0.12,<0.13" },
+    { name = "pymssql", specifier = ">=2.3.5,<3" },
+    { name = "pymysql", extras = ["rsa"], specifier = ">=1.1.2,<2" },
+    { name = "requests", specifier = ">=2.32,<3" },
+    { name = "sqlalchemy", specifier = ">=2.0.51,<2.1" },
+    { name = "uvicorn", specifier = ">=0.34" },
 ]
 
 [[package]]

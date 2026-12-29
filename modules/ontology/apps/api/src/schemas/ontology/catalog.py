@@ -44,12 +44,20 @@ class OntologySeed(BaseModel):
     links: dict[str, LinkBinding] = Field(default_factory=dict)
 
 
+class ModelProvider(model.Model):
+    """Who answers the questions pipelines ask a language model. The key stays in the worker's environment."""
+
+    provider: Literal["openrouter"]
+    key_env: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
 class Registry(OntologySeed):
     sql_profiles: dict[Name, SQLProfile] = Field(default_factory=dict)
     tables: list[TableName]
     connections: dict[Name, Connection] = Field(default_factory=dict)
     pipeline_definitions: list[str] = Field(validation_alias=AliasChoices("pipeline_definitions", "contracts"))
     runtimes: str
+    models: ModelProvider | None = None
 
 
 class PipelineDefinition(BaseModel):

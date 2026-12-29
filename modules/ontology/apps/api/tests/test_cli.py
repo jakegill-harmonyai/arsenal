@@ -28,6 +28,24 @@ def test_land_parquet_create_only(tmp_path, capsys):
     assert table.scan().to_arrow().to_pylist() == data.to_pylist()
 
 
+def test_propose_input_never_changes_a_reviewed_one(tmp_path, capsys):
+    '''A landed table adds one entry to the input file of a Python pipeline project.'''
+    source, pins = tmp_path / "input.parquet", tmp_path / "raw.json"
+    pq.write_table(pa.table({"key": [1], "note": ["a"]}), source)
+    for name in ("order_lines", "orders"):
+        assert main(["--home", str(tmp_path), "land", name, str(source)]) == 0
+        assert main(["--home", str(tmp_path), "propose-input", f"raw.{name}", str(pins)]) == 0
+    inputs = json.loads(pins.read_text())
+    assert [(name, item["id"], item["columns"]) for name, item in inputs.items()] == [
+        ("order_lines", "raw.order_lines", "OrderLines"),
+        ("orders", "raw.orders", "Orders"),
+    ]
+    assert inputs["orders"]["iceberg"]["fields"][1] == {"id": 2, "name": "note", "type": "string", "required": False}
+    before = pins.read_text()
+    assert main(["--home", str(tmp_path), "propose-input", "raw.orders", str(pins)]) == 1
+    assert "already in raw.json" in capsys.readouterr().err and pins.read_text() == before
+
+
 def test_cli_run_show_replay(tmp_path, capsys):
     '''Separate commands share the published result and its source history.'''
     seed(Runner(tmp_path), "manufacturer")

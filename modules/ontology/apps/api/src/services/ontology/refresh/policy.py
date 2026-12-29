@@ -8,7 +8,7 @@ from fastapi import Depends, HTTPException
 from sqlalchemy import and_, func, select, text, update
 from sqlalchemy.orm import Session
 
-from ontology.model import Snapshot
+from ontology.model import PUBLISHED, Snapshot
 from src.lib.db.pagination import Page, get_before_id, to_page
 from src.lib.db.session import DbSession
 from src.models.ontology.model import OntologyRefreshDecision, OntologyRefreshPolicy, OntologyRun
@@ -25,7 +25,7 @@ from src.services.ontology.management.store import active_id
 from src.services.ontology.pipeline.catalog import require_active
 
 from .planner import SourceState
-from .service import RefreshService, RefreshServiceDep
+from .service import RefreshService, RefreshServiceDep, upstream_policies
 
 
 def _settings(selection: RefreshSelection) -> dict:
@@ -102,14 +102,14 @@ class RefreshPolicyService:
         return to_page(items, limit, fingerprint)
 
     def amend_policy(self, pipeline: str, body: RefreshPolicyWrite) -> RefreshPolicyStatus:
-        self.lock_selection(pipeline)
+        self.lock_selection(pipeline, body.binding_id)
         if active_id(self.session, self.catalog, shared=True) != self.planner.installation.model_revision:
             raise HTTPException(409, "Ontology changed during policy review. Reload the selection.")
         if body.enabled and pipeline in self.planner.installation.managed:
             require_active(self.session, self.catalog, self.planner.installation.pipeline_definitions[pipeline])
         if body.enabled:
             self._check_selection(pipeline, body.binding_id)
-        policies = self._policies(pipeline)
+        policies = self._policies(pipeline, body.binding_id)
         previous = policies.get(pipeline)
         if body.expected_revision != (previous.revision if previous else 0):
             raise HTTPException(409, f"Refresh policy revision changed for {pipeline}")
@@ -181,10 +181,11 @@ class RefreshPolicyService:
         if missing := set(decision.tables) - status.inputs.keys():
             raise HTTPException(409, f"Missing checkpoint: {', '.join(sorted(missing))}")
 
-    def lock_selection(self, pipeline: str) -> None:
+    def lock_selection(self, pipeline: str, binding_id: int) -> None:
         """Serialize first activation and manual submission even when no policy row exists yet."""
         # Acquire in stable order. Under READ COMMITTED the following reads see the previous holder's commit.
-        for name in sorted(self._dependencies(pipeline)):
+        # Versions share one lock because a new version may continue the previous result of an old one.
+        for name in sorted({name.partition("@")[0] for name in self._dependencies(pipeline, binding_id)}):
             self.session.execute(select(func.pg_advisory_xact_lock(func.hashtext(self.catalog), func.hashtext(name))))
 
     def _check_selection(self, pipeline: str, binding_id: int) -> None:
@@ -194,10 +195,10 @@ class RefreshPolicyService:
         if selection and selection.binding_id not in (None, binding_id):
             raise HTTPException(409, "Review the replacement binding through an ontology change")
 
-    def prepare_manual_refresh(self, pipeline: str, binding_id: int, inputs: dict[str, Snapshot]) -> None:
+    def prepare_manual_refresh(self, pipeline: str, binding_id: int, inputs: dict[str, Snapshot], *, restart: bool = False) -> None:
         """Called under lock after projection. Allow explicit retries of the selected binding."""
         self._check_selection(pipeline, binding_id)
-        policies = self._policies(pipeline)
+        policies = self._policies(pipeline, binding_id)
         if pipeline not in policies:
             return
         if policies[pipeline].binding_id != binding_id:
@@ -211,7 +212,10 @@ class RefreshPolicyService:
                 raise HTTPException(409, f"{issue.reason}: {issue.dependency}")
         if decision.waiting_for:
             raise HTTPException(409, f"Waiting for {', '.join(decision.waiting_for)}")
-        if status.inputs != {name: SnapshotRead.to_snapshot_read(pin) for name, pin in inputs.items()}:
+        planned = dict(status.inputs)
+        if restart:
+            planned.pop(PUBLISHED + pipeline.partition("@")[0], None)
+        if planned != {name: SnapshotRead.to_snapshot_read(pin) for name, pin in inputs.items()}:
             raise HTTPException(409, "Required inputs changed during submission. Retry the refresh.")
 
         # A write to the locked row invalidates any overlapping repeatable-read snapshot.
@@ -222,16 +226,15 @@ class RefreshPolicyService:
             .values(next_check=func.clock_timestamp())
         )
 
-    def _dependencies(self, pipeline: str) -> set[str]:
-        # Only a join-table pipeline has upstream publications, and both endpoints are object types.
-        return {pipeline, *self.planner.installation.link_endpoints(pipeline).values()}
+    def _dependencies(self, pipeline: str, binding_id: int) -> set[str]:
+        return {pipeline, *upstream_policies(self.session, self.planner.installation, {pipeline: binding_id})}
 
-    def _policies(self, pipeline: str | None = None) -> dict[str, RefreshPolicyRead]:
+    def _policies(self, pipeline: str | None = None, binding_id: int | None = None) -> dict[str, RefreshPolicyRead]:
         query = select(OntologyRefreshPolicy).where(OntologyRefreshPolicy.catalog == self.catalog)
         if pipeline is not None:
             # Writers serialize with worker claims. The advisory lock also covers first activation.
             query = (
-                query.where(OntologyRefreshPolicy.pipeline.in_(self._dependencies(pipeline)))
+                query.where(OntologyRefreshPolicy.pipeline.in_(self._dependencies(pipeline, binding_id)))
                 .order_by(OntologyRefreshPolicy.pipeline)
                 .with_for_update()
             )

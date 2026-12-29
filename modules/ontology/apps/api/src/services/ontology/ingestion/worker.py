@@ -5,9 +5,12 @@ import logging
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import timedelta
+from itertools import chain
+from typing import Any
 from uuid import UUID, uuid4
 
 import pyarrow as pa
+import pyarrow.compute as pc
 from pyiceberg.exceptions import NoSuchTableError
 from pyiceberg.table import Table, Transaction
 from sqlalchemy import exists, func, or_, select, update
@@ -15,7 +18,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
-from ontology.connectors import SourceError, SQLConnection, consistent_read, read
+from ontology.connectors import Selection, Since, SourceError, SQLConnection, consistent_read, read
 from ontology.model import Snapshot
 from src.lib.db.session import get_engine
 from src.lib.installation import Installation
@@ -44,6 +47,7 @@ class SyncAttempt:
     group_id: int | None = None
     others: tuple["SyncAttempt", ...] = ()
     incremental: bool = False
+    reload: bool = False
 
 
 def _schedule(session: Session, installation: Installation) -> None:
@@ -116,7 +120,7 @@ def claim(installation: Installation) -> SyncAttempt | None:
             part.claim_id = claim_id
             part.started_at = part.started_at or func.now()
             part.lease_until = func.clock_timestamp() + LEASE
-            attempts.append(SyncAttempt(part.id, part.request_id, claim_id, sync, part.digest, group_id))
+            attempts.append(SyncAttempt(part.id, part.request_id, claim_id, sync, part.digest, group_id, reload=part.reload))
         leader, *others = attempts
         return replace(leader, others=tuple(others), incremental=not extraction and session.get(ChangeBatch, leader.run_id) is not None)
 
@@ -155,6 +159,12 @@ def _storage_type(kind: pa.DataType) -> pa.DataType:
     return kind
 
 
+def _highest(table: Table, cursor: str) -> Any:
+    """Read one column. The table head can be ahead of the checkpoint after a lost claim, and its rows must not load twice."""
+    batches = table.scan(selected_fields=(cursor,)).to_arrow_batch_reader()
+    return max((value for batch in batches if (value := pc.max(batch[cursor]).as_py()) is not None), default=None)
+
+
 def _prepare(installation: Installation, attempt: SyncAttempt, session: Connection | None = None) -> Prepared:
     """Stage files before taking the final claim lock. Reuse a commit that outlived its worker."""
     sync = attempt.sync
@@ -181,12 +191,17 @@ def _prepare(installation: Installation, attempt: SyncAttempt, session: Connecti
     if attempt.incremental:
         return prepare_batch(catalog, sync, table, attempt.run_id, path)
     properties = {REQUEST: str(attempt.request_id)}
-    with read(installation.connections[sync.connection], sync.resource, path, session=session) as reader:
+    adding = sync.cursor is not None and table is not None and not attempt.reload
+    since = Since.model_validate(sync.since) if sync.since else None
+    selection = Selection(since, sync.cursor, _highest(table, sync.cursor) if adding else None)
+    with read(installation.connections[sync.connection], sync.resource, path, session=session, selection=selection) as reader:
         schema = reader.schema
         if not schema.names or any(not name.strip() for name in schema.names) or len(set(schema.names)) != len(schema):
             raise SourceError("Expected distinct, non-empty column names")
         if any(pa.types.is_null(field.type) for field in schema):
             raise SourceError("Untyped column. Supply typed data or a Parquet schema")
+        if sync.cursor and not (pa.types.is_integer(kind := schema.field(sync.cursor).type) or pa.types.is_decimal(kind)):
+            raise SourceError("The cursor must be a number that grows with every new row")
         if table is None:
             catalog.create_namespace_if_not_exists("raw")
             transaction = catalog.create_table_transaction(
@@ -197,8 +212,14 @@ def _prepare(installation: Installation, attempt: SyncAttempt, session: Connecti
             expected = table.schema().as_arrow()
             if expected.names != schema.names or expected.types != [_storage_type(kind) for kind in schema.types]:
                 raise SourceError("Source schema changed. Check column names, order and types")
+            if adding and (first := next((batch for batch in reader if batch.num_rows), None)) is None:
+                return table
             transaction = table.transaction()
-            transaction.overwrite(reader, snapshot_properties=properties)
+            if adding:
+                added = pa.RecordBatchReader.from_batches(schema, chain([first], reader))
+                transaction.append(added, snapshot_properties=properties)
+            else:
+                transaction.overwrite(reader, snapshot_properties=properties)
     return transaction
 
 
@@ -207,9 +228,10 @@ def _publish(session: Session, run: OntologySyncRun, attempt: SyncAttempt, prepa
     if isinstance(prepared, PreparedBatch):
         batch = commit_journal(session, run.id, prepared, str(attempt.request_id))
         prepared = prepared.current
+    # A table means there was nothing left to commit: an earlier attempt did, or the source has no new rows.
     table = prepared if isinstance(prepared, Table) else prepared.commit_transaction()
     head = table.current_snapshot()
-    if not head or not head.summary or head.summary.get(REQUEST) != str(attempt.request_id):
+    if not head or not head.summary or (table is not prepared and head.summary.get(REQUEST) != str(attempt.request_id)):
         raise SourceError("The extraction could not be verified")
     run.output = Snapshot(table=attempt.sync.destination, uuid=str(table.metadata.table_uuid), snapshot_id=head.snapshot_id).model_dump()
     if batch:

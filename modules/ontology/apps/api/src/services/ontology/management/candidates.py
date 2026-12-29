@@ -19,7 +19,7 @@ from src.schemas.ontology.management import CandidateWrite, Definition, Evidence
 from src.services.ontology.catalog.service import CatalogService
 from src.services.ontology.management.validation import projection_rules
 from src.services.ontology.publication.service import PublicationService
-from src.services.ontology.run.queue import enqueue
+from src.services.ontology.run.queue import enqueue, run_parameters
 
 
 def _bindings(model: Definition):
@@ -192,6 +192,7 @@ class Candidates:
                 runtime=row.runtime,
                 runtime_config=config.model_dump(),
                 inputs=inputs | endpoints,
+                parameters=run_parameters(self.session, definition, {}),
             )
             if run_id is None:
                 raise HTTPException(409, "Conflicting candidate request")

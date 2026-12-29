@@ -2,7 +2,7 @@
 
 from .engines import Engine
 from .incremental import PriorResult, recompute
-from .model import QueryPlan, Relation, Run, Source
+from .model import PythonPlan, QueryPlan, Relation, Run, Source
 from .relational import render, render_counts
 
 
@@ -65,6 +65,9 @@ class Mapping:
                     "int": "BIGINT",
                     "decimal": "DECIMAL(18,6)",
                     "instant": self.engine.dialect.timestamp,
+                    "timestamp": self.engine.dialect.clock,
+                    "date": "DATE",
+                    "double": "DOUBLE",
                     "boolean": "BOOLEAN",
                     "string": self.engine.dialect.string,
                 }
@@ -84,7 +87,7 @@ class Mapping:
         plan = run.pipeline.query if isinstance(run.pipeline.query, QueryPlan) else None
         mapped = [name for name in run.pipeline.inputs if name in run.binding.sources]
         names, query = render_counts(plan, mapped, run.pipeline.inputs, self.engine.dialect)
-        return dict(zip(names, self.engine.first(query), strict=True))
+        return dict(zip(names, self.engine.first(query), strict=True)) | run.rows
 
     def execute(self, run: Run, columns: dict[str, list[str]], target: str, prior: PriorResult | None = None) -> int | None:
         '''Check parent references before running the query.'''
@@ -119,6 +122,8 @@ class Mapping:
                 fields = ", ".join(map(self.q, inputs[name].fields))
                 self.engine.view(aliases[name], f"SELECT {fields} FROM ({old.select(source)}) prior_data")
             affected = recompute(self.engine, run, prior, aliases)
+        elif isinstance(run.pipeline.query, PythonPlan):
+            self.engine.transform(run, "_result")
         else:
             query = run.pipeline.query
             if isinstance(query, QueryPlan):

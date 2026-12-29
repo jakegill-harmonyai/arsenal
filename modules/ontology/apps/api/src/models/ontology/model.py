@@ -71,6 +71,7 @@ class OntologyRun(Base):
     runtime_config: Mapped[dict[str, Any]] = mapped_column(JSONB)
     engine_version: Mapped[str | None]
     inputs: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    parameters: Mapped[dict[str, str]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     output: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     error: Mapped[str | None]
     retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -114,6 +115,8 @@ class OntologySync(Base):
     definition: Mapped[dict[str, Any]] = mapped_column(JSONB)
     destination: Mapped[str]
     owner: Mapped[UUID]
+    cursor: Mapped[str | None]
+    since: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     interval_seconds: Mapped[int | None]
     next_due: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     checkpoint: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
@@ -137,6 +140,7 @@ class OntologySyncRun(Base):
     digest: Mapped[str | None]
     file_name: Mapped[str | None]
     file_size: Mapped[int | None]
+    reload: Mapped[bool] = mapped_column(server_default=text("false"))
     status: Mapped[OntologyRunStatus] = mapped_column(stored_as_value(OntologyRunStatus, "ontology_sync_status"))
     attempt: Mapped[int] = mapped_column(default=0)
     claim_id: Mapped[UUID | None]

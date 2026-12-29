@@ -470,7 +470,7 @@ class IncrementalRead(BaseModel):
 
 class Input(BaseModel):
     model_config = ConfigDict(extra="allow")
-    fields: dict[str, Literal['string', 'int', 'instant', 'boolean', 'decimal']]
+    fields: dict[str, Literal['string', 'int', 'instant', 'boolean', 'decimal'] | Literal['timestamp', 'date', 'double']]
     units: dict[str, str] | None = None
     key: list[str]
     nullable: list[str] = []
@@ -809,7 +809,7 @@ class PipelineDefinition(BaseModel):
     output: Relation
     relationships: dict[str, Relationship]
     measures: dict[str, Measure]
-    engines: list[Literal['duckdb', 'spark']]
+    engines: list[Literal['duckdb', 'spark', 'python']]
 
 
 class PipelineDraftEdit(BaseModel):
@@ -838,6 +838,7 @@ class PipelineRead(BaseModel):
     lineage: dict[str, list[str]] | None
     definition: PipelineDefinition
     spec: PipelineSpec | None
+    plan: PythonPlan | None = None
     compiler: str | None
     fingerprint: str
     retired: bool
@@ -990,6 +991,26 @@ class PublishedRun(BaseModel):
     finished_at: datetime
 
 
+class PythonPlan(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    image: str
+    project: str
+    steps: list[PythonStep]
+    output: str
+    parameters: dict[str, Literal['date', 'datetime', 'int', 'str']] | None = None
+    defaults: dict[str, Literal['today']] | None = None
+    models: list[str] = []
+
+
+class PythonStep(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    operation: Literal['python']
+    id: str
+    inputs: list[str]
+    fields: dict[str, str] | None = None
+    description: str | None = None
+
+
 class QuantityKind(BaseModel):
     model_config = ConfigDict(extra="allow")
     canonical_unit: str
@@ -1024,7 +1045,7 @@ class RefreshAttempt(BaseModel):
 
 class RefreshBlocker(BaseModel):
     model_config = ConfigDict(extra="allow")
-    reason: Literal['static_source', 'uninstalled_source', 'missing_checkpoint', 'sync_failed', 'runtime_unavailable', 'unverified_binding', 'stopped_refresh', 'blocked_parent', 'paused', 'expired_input', 'definition_changed', 'missing_parent_policy']
+    reason: Literal['static_source', 'uninstalled_source', 'missing_checkpoint', 'sync_failed', 'runtime_unavailable', 'unverified_binding', 'stopped_refresh', 'blocked_parent', 'paused', 'expired_input', 'definition_changed', 'missing_parent_policy', 'missing_parameter']
     dependency: str
 
 
@@ -1199,6 +1220,7 @@ class RunDetailRead(BaseModel):
     incremental: IncrementalRead | None = None
     batches: dict[str, BatchPin] | None = None
     inputs: dict[str, SnapshotRead]
+    parameters: dict[str, str] | None = None
     extractions: dict[str, int] | None = None
     source_semantics: dict[str, PinnedSource] | None = None
     rows: dict[str, int] | None = None
@@ -1231,6 +1253,8 @@ class RunWrite(BaseModel):
     binding_id: int
     kind: Literal['refresh', 'validation'] = 'refresh'
     request_id: str
+    parameters: dict[str, str] | None = None
+    restart: bool = False
 
 
 class RuntimeRead(BaseModel):
@@ -1238,6 +1262,12 @@ class RuntimeRead(BaseModel):
     name: str
     engine: str
     configured: bool
+
+
+class Since(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    column: str
+    day: str
 
 
 class SnapshotRead(BaseModel):
@@ -1347,7 +1377,9 @@ class SyncRead(BaseModel):
     resource: str
     destination: str
     interval_seconds: int | None = None
-    mode: Literal['replace', 'incremental'] = 'replace'
+    mode: Literal['replace', 'append', 'incremental'] = 'replace'
+    cursor: str | None = None
+    since: Since | None = None
     extraction_group: str | None = None
     connector: str
     next_due: datetime | None
@@ -1383,6 +1415,7 @@ class SyncRunWrite(BaseModel):
     request_id: str
     source_version: int | None = None
     complete_through: datetime | None = None
+    reload: bool = False
 
 
 class SyncWrite(BaseModel):
@@ -1392,7 +1425,9 @@ class SyncWrite(BaseModel):
     resource: str
     destination: str
     interval_seconds: int | None = None
-    mode: Literal['replace'] = 'replace'
+    mode: Literal['replace', 'append'] = 'replace'
+    cursor: str | None = None
+    since: Since | None = None
 
 
 class UUIDConstraint(BaseModel):

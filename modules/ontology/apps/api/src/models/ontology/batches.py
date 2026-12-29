@@ -1,8 +1,10 @@
 """A committed batch advances one source position and pins two Iceberg snapshots."""
 
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.lib.db.base import Base
@@ -47,3 +49,5 @@ class RunStep(Base):
     run_id: Mapped[int] = mapped_column(ForeignKey("ontology_runs.id"), primary_key=True)
     node: Mapped[str] = mapped_column(primary_key=True)
     rows: Mapped[int] = mapped_column(BigInteger)
+    # Saved only for a step that runs in an image. Any other step can be computed again.
+    sample: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))

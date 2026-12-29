@@ -9,8 +9,8 @@ import yaml
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
-from ontology.iceberg import open_catalog
-from ontology.model import DuckDB, PipelineDefinition, Runtimes, Spark
+from ontology.iceberg import open_catalog, tables
+from ontology.model import PUBLISHED, Binding, PipelineDefinition, Runtime, Runtimes, Spark
 from src.lib.db.session import get_engine
 from src.schemas.ontology.catalog import LinkBinding, LinkType, ObjectType, OntologySeed, Registry
 from src.services.ontology.management.store import installed
@@ -42,9 +42,10 @@ class Installation:
         self.projections = {}
         self.selected_bindings = {}
         self.runtimes = Runtimes.load(path.parent / registry.runtimes)
+        self.models = registry.models
         self.pipeline_definitions: dict[str, PipelineDefinition] = {}
-        for filename in registry.pipeline_definitions:
-            pipeline_definition = PipelineDefinition.load(path.parent / filename)
+        for filename in self._definition_files(path.parent, registry.pipeline_definitions):
+            pipeline_definition = PipelineDefinition.load(filename)
             if pipeline_definition.identifier in self.pipeline_definitions:
                 raise ValueError(f"Duplicate pipeline {pipeline_definition.identifier}")
             refuse_invalid_plan(pipeline_definition)
@@ -57,6 +58,11 @@ class Installation:
             home.mkdir(parents=True, exist_ok=True)
         self.uploads = home / "uploads"
         self.catalog = open_catalog(home, self.name)
+
+    @staticmethod
+    def _definition_files(folder: Path, entries: list[str]) -> list[Path]:
+        """An entry with a wildcard selects every definition that an image installed in that folder."""
+        return [file for entry in entries for file in (sorted(folder.glob(entry)) if "*" in entry else [folder / entry])]
 
     def load_seed(self) -> None:
         """Legacy declarations seed the first revision only."""
@@ -153,10 +159,25 @@ class Installation:
         '''Keep endpoint pins distinct from raw table names and detect changes to either endpoint.'''
         return {field: f"link:{field}:{target}" for field, target in self.link_endpoints(pipeline).items()}
 
+    def producer(self, table: str) -> str | None:
+        '''A published table belongs to the newest installed version of the pipeline it is named after.'''
+        name = table.removeprefix(PUBLISHED)
+        versions = [item for item in self.pipeline_definitions.values() if item.name == name and item.identifier not in self.retired]
+        return max(versions, key=lambda item: item.version).identifier if versions else None
+
+    def upstream(self, binding: Binding) -> dict[str, str]:
+        '''Every publication this binding reads, and the pipeline that must publish it first. A previous result is not one of them.'''
+        endpoints = self.link_endpoints(binding.pipeline)
+        parents = {key: endpoints[field] for field, key in self.link_input_keys(binding.pipeline).items()}
+        for table in tables(binding):
+            if table.startswith(PUBLISHED) and table != binding.previous and (parent := self.producer(table)):
+                parents[table] = parent
+        return parents
+
     @staticmethod
-    def is_runtime_configured(config: DuckDB | Spark) -> bool:
-        '''Spark requires both a client and an endpoint setting.'''
-        return isinstance(config, DuckDB) or bool(os.getenv(config.endpoint_env) and find_spec("pyspark"))
+    def is_runtime_configured(config: Runtime) -> bool:
+        '''Spark requires both a client and an endpoint setting. Only a worker that can start containers claims a run in an image.'''
+        return not isinstance(config, Spark) or bool(os.getenv(config.endpoint_env) and find_spec("pyspark"))
 
 
 def get_installation(request: Request) -> Installation:

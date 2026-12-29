@@ -6,7 +6,8 @@ from graphlib import TopologicalSorter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ontology.model import PipelineDefinition, Snapshot
+from ontology.iceberg import is_publication
+from ontology.model import Binding, PipelineDefinition, Snapshot
 from src.lib.installation import Installation
 from src.models.ontology.model import OntologyBinding, OntologyRun, OntologySyncRun
 from src.models.ontology.registry import OntologyRunKind as Kind
@@ -54,7 +55,7 @@ def delivery_times(
     older = {}
     for run in runs.values():
         for table, pin in run.inputs.items():
-            if table.startswith("link:"):
+            if is_publication(table):
                 continue
             key = (table, pin["uuid"], pin["snapshot_id"])
             source = sources.get(table)
@@ -158,8 +159,10 @@ def assess_pipelines(
     times = delivery_times(session, installation.name, runs, sources)
     evidence = pinned_sources(session, [run.id for run in runs.values()])
     names = (installation.pipeline_definitions.keys() - installation.retired) | runs.keys() | policies.keys() | attempts.keys()
-    endpoints = {name: installation.link_endpoints(name) for name in sorted(names)}
-    graph = {name: sorted(set(fields.values())) for name, fields in endpoints.items()}
+    # Before its first run a pipeline has no binding, so only its links are known.
+    bindings = {name: Binding(pipeline=name, sources=runs[name].binding.sources if name in runs else {}) for name in sorted(names)}
+    upstream = {name: installation.upstream(binding) for name, binding in bindings.items()}
+    graph = {name: sorted(set(parents.values())) for name, parents in upstream.items()}
     reports = {}
     for name in TopologicalSorter(graph).static_order():
         run, policy, attempt = runs.get(name), policies.get(name), attempts.get(name)
@@ -175,16 +178,16 @@ def assess_pipelines(
             )
             definition = PipelineDefinition.model_validate(run.binding.pipeline_definition)
             missing = sorted(key for key, item in definition.inputs.items() if item.optional and key not in run.binding.sources)
-            keys = installation.link_input_keys(name)
-            definition_changed = definition != installation.pipeline_definitions.get(name) or {k for k in run.inputs if k.startswith("link:")} != set(
-                keys.values()
+            links = set(installation.link_input_keys(name).values())
+            definition_changed = (
+                definition != installation.pipeline_definitions.get(name) or {key for key in run.inputs if key.startswith("link:")} != links
             )
-            for field, parent in endpoints[name].items():
-                if parent not in runs or runs[parent].output != run.inputs.get(keys[field]):
+            for key, parent in upstream[name].items():
+                if parent not in runs or runs[parent].output != run.inputs.get(key):
                     changed.add(parent)
             limits = policy.max_input_age_seconds if policy and policy.binding_id == run.binding_id else {}
             for table, data in sorted(run.inputs.items()):
-                if table.startswith("link:"):
+                if is_publication(table):
                     continue
                 pin = Snapshot.model_validate(data)
                 delivered = times.get((table, pin.uuid, pin.snapshot_id))

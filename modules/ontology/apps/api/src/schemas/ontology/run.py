@@ -18,6 +18,9 @@ class RunWrite(BaseModel):
     binding_id: int = Field(gt=0)
     kind: Literal["refresh", "validation"] = "refresh"
     request_id: UUID
+    parameters: dict[Name, str] = Field(default_factory=dict)
+    # Ignore the pipeline's previous result and build its history again.
+    restart: bool = False
 
 
 class ReplayWrite(BaseModel):
@@ -61,6 +64,7 @@ class RunDetailRead(RunRead):
     incremental: IncrementalRead | None = Field(default=None, exclude_if=lambda value: value is None)
     batches: dict[str, BatchPin] = Field(default_factory=dict, exclude_if=lambda values: not values)
     inputs: dict[str, SnapshotRead]
+    parameters: dict[str, str] = Field(default_factory=dict, exclude_if=lambda values: not values)
     extractions: dict[str, int] = Field(default_factory=dict, exclude_if=lambda values: not values)
     source_semantics: dict[str, PinnedSource] = Field(default_factory=dict, exclude_if=lambda values: not values)
     # Older runs and runs whose figures could not be read have no counts.
@@ -84,6 +88,7 @@ class RunDetailRead(RunRead):
             incremental=incremental,
             rows=rows,
             engine=run.runtime_config["engine"],
+            parameters=run.parameters,
             inputs={name: SnapshotRead.to_snapshot_read(Snapshot.model_validate(value)) for name, value in run.inputs.items()},
             output=SnapshotRead.to_snapshot_read(Snapshot.model_validate(run.output)) if run.output else None,
         )

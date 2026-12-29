@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from src.lib.db.base import Base
 from src.lib.installation import Installation
+from src.models.ontology.answers import ModelAnswer
 from src.models.ontology.model import OntologyRefreshDecision, OntologyRefreshPolicy, OntologyRun, OntologySync
 from src.services.ontology.management.store import bootstrap, installed
 
@@ -34,6 +35,14 @@ def _schedule_columns_missing(connection: Connection) -> bool:
     return "retry_at" not in runs or not {"scheduled_for", "slot_status"}.issubset(decisions)
 
 
+def _image_columns_missing(connection: Connection) -> bool:
+    return "parameters" not in {column["name"] for column in inspect(connection).get_columns(OntologyRun.__tablename__)}
+
+
+def _cursor_columns_missing(connection: Connection) -> bool:
+    return "cursor" not in {column["name"] for column in inspect(connection).get_columns(OntologySync.__tablename__)}
+
+
 def check_worker_schema(engine: Engine) -> None:
     """A new worker must never claim work from a shared legacy queue."""
     with engine.connect() as connection:
@@ -58,6 +67,7 @@ def check_worker_schema(engine: Engine) -> None:
             "ontology_change_batches",
             "ontology_partial_refreshes",
             "ontology_run_steps",
+            ModelAnswer.__tablename__,
             "ontology_object_interfaces",
             "ontology_extraction_parts",
             OntologyRun.__tablename__,
@@ -71,6 +81,8 @@ def check_worker_schema(engine: Engine) -> None:
             or _upload_metadata_missing(connection)
             or _refresh_columns_missing(connection)
             or _schedule_columns_missing(connection)
+            or _image_columns_missing(connection)
+            or _cursor_columns_missing(connection)
         ):
             raise RuntimeError("Start the upgraded API before starting the worker")
 
@@ -96,6 +108,12 @@ def prepare_ledger(engine: Engine, installation: Installation) -> None:
             connection.exec_driver_sql(migration.read_text())
         if "ontology_revision" not in {c["name"] for c in inspect(connection).get_columns("ontology_runs")}:
             migration = Path(__file__).resolve().parents[3] / "migrations/007_ontology_revisions.sql"
+            connection.exec_driver_sql(migration.read_text())
+        if _image_columns_missing(connection):
+            migration = Path(__file__).resolve().parents[3] / "migrations/008_image_runs.sql"
+            connection.exec_driver_sql(migration.read_text())
+        if _cursor_columns_missing(connection):
+            migration = Path(__file__).resolve().parents[3] / "migrations/009_new_rows.sql"
             connection.exec_driver_sql(migration.read_text())
         if installation.tables:
             conflict = connection.scalar(

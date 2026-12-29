@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from ontology.model import Input, Model, Name, Operation, Relation
+from ontology.model import Input, Model, Name, Operation, PythonPlan, Relation
 from src.schemas.ontology.catalog import PipelineDefinition
 
 
@@ -54,6 +54,8 @@ class PipelineRead(Model):
     lineage: dict[str, list[str]] | None
     definition: PipelineDefinition
     spec: PipelineSpec | None
+    # The steps of a pipeline that runs its own code. The code itself stays in the image.
+    plan: PythonPlan | None = None
     compiler: str | None
     fingerprint: str
     retired: bool

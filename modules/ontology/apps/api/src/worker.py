@@ -10,7 +10,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ontology.execution import execute_run
-from ontology.iceberg import tables
+from ontology.iceberg import raw_tables, tables
+from ontology.model import PythonPlan
 from src.lib.db.installation import check_worker_schema
 from src.lib.db.session import get_engine
 from src.lib.installation import Installation
@@ -24,7 +25,9 @@ from src.services.ontology.ingestion.profiles import with_connections
 from src.services.ontology.management.store import installed
 from src.services.ontology.management.validation import projection_rules, validate_output_values
 from src.services.ontology.refresh.worker import reconcile_once
+from src.services.ontology.run.answers import Answers
 from src.services.ontology.run.attempt import LEASE, RunAttempt, RunAttemptService
+from src.services.ontology.run.openrouter import OpenRouter
 
 logger = logging.getLogger(__name__)
 
@@ -70,15 +73,18 @@ def execute_attempt(installation: Installation, attempt: RunAttempt) -> bool:
             raise ValueError("Installed runtime configuration changed")
         if installation.pipeline_definitions.get(run.pipeline.identifier) != run.pipeline:
             raise ValueError("Installed pipeline changed")
-        if set(tables(run.binding)) - registered_sources(installation):
+        if set(raw_tables(run.binding)) - registered_sources(installation):
             raise ValueError("Source is no longer registered")
         keys = {field: f"link:{field}:{parent}" for field, parent in endpoints.items()}
         columns = {field: installation.pipeline_definitions[parent].output.key[0] for field, parent in endpoints.items()}
         if set(run.inputs) != set(tables(run.binding)) | set(keys.values()):
             raise ValueError("Installed link endpoints changed")
+        ask = None
+        if isinstance(run.pipeline.query, PythonPlan):
+            ask = Answers(attempt.run_id, run.pipeline.query.models, OpenRouter(installation.models.key_env) if installation.models else None)
         affected = execute_run(
             installation.catalog, run, config, endpoint_columns=columns,
-            endpoints={field: run.inputs[key] for field, key in keys.items()}, prior=attempt.prior, verify=attempt.verify,
+            endpoints={field: run.inputs[key] for field, key in keys.items()}, prior=attempt.prior, verify=attempt.verify, ask=ask,
         )
         validate_output_values(installation.catalog, run, rules)
     except NoSuchTableError:

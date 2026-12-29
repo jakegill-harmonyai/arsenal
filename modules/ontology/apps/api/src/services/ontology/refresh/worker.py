@@ -15,9 +15,9 @@ from src.schemas.ontology.refresh import RefreshPolicyRead
 from src.services.ontology.catalog.service import CatalogService
 from src.services.ontology.management.store import installed
 from src.services.ontology.publication.service import PublicationService
-from src.services.ontology.run.queue import enqueue
+from src.services.ontology.run.queue import enqueue, run_parameters
 
-from .service import Assessment, RefreshService
+from .service import Assessment, RefreshService, upstream_policies
 
 BATCH_SIZE = 32
 RECHECK = timedelta(seconds=5)
@@ -41,12 +41,10 @@ def _claim(session: Session, catalog: str, now: datetime, modes: frozenset[str])
 
 
 def _selections(session: Session, installation: Installation, claimed: dict[str, OntologyRefreshPolicy]) -> dict[str, RefreshPolicyRead]:
-    """Only join-table outputs consume publications. Read both object policies even when locked, paused or on another cadence."""
+    """Read the policy of every pipeline upstream, even when locked, paused or on another cadence."""
     rows = dict(claimed)
-    parents = {parent for name in claimed for parent in installation.link_endpoints(name).values()} - claimed.keys()
-    if parents:
-        query = select(OntologyRefreshPolicy).where(OntologyRefreshPolicy.catalog == installation.name, OntologyRefreshPolicy.pipeline.in_(parents))
-        rows.update((row.pipeline, row) for row in session.scalars(query))
+    parents = upstream_policies(session, installation, {name: row.binding_id for name, row in claimed.items()})
+    rows.update((name, row) for name, row in parents.items() if row)
     return {name: RefreshPolicyRead.model_validate(row, from_attributes=True) for name, row in rows.items()}
 
 
@@ -73,6 +71,7 @@ def _submit(session: Session, installation: Installation, assessment: Assessment
         runtime=assessment.runtime,
         runtime_config=assessment.runtime_config,
         inputs=assessment.inputs,
+        parameters=run_parameters(session, installation.pipeline_definitions[assessment.status.pipeline], {}),
     )
     if run_id is None:
         raise RuntimeError("Automatic refresh request ID already in use")

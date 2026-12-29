@@ -41,6 +41,7 @@ class RefreshBlocker(Model):
         "expired_input",
         "definition_changed",
         "missing_parent_policy",
+        "missing_parameter",
     ]
     dependency: str
 

@@ -60,7 +60,9 @@ def append_sync(body: SyncWrite, service: IngestionServiceDep) -> SyncRead:
 
 @router.post("/syncs/{name}/runs", status_code=202, openapi_extra={"x-mcp": {"access": "write"}})
 def append_sync_run(name: str, body: SyncRunWrite, service: IngestionServiceDep) -> SyncRunRead:
-    return service.append_run(name, body.request_id, source_version=body.source_version, complete_through=body.complete_through)
+    return service.append_run(
+        name, body.request_id, source_version=body.source_version, complete_through=body.complete_through, reload=body.reload
+    )
 
 
 @router.post(

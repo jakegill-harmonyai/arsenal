@@ -1,5 +1,6 @@
 '''Resolve Iceberg snapshots and verify their schemas before mapping.'''
 
+import json
 from collections import defaultdict
 from pathlib import Path
 
@@ -8,9 +9,9 @@ import pyarrow.parquet as pq
 from pydantic import TypeAdapter
 from pyiceberg.catalog import Catalog, load_catalog
 from pyiceberg.table import Table
-from pyiceberg.types import BooleanType, DecimalType, IntegerType, LongType, StringType, TimestamptzType
+from pyiceberg.types import BooleanType, DecimalType, FloatType, IntegerType, LongType, StringType, TimestamptzType
 
-from .model import Binding, Name, PipelineDefinition, Relation, Snapshot
+from .model import PUBLISHED, Binding, Name, PipelineDefinition, Relation, Snapshot
 
 
 def open_catalog(home: Path, name: str) -> Catalog:
@@ -43,6 +44,24 @@ def pin(catalog: Catalog, name: str) -> Snapshot:
     return Snapshot(table=name, uuid=str(table.metadata.table_uuid), snapshot_id=current.snapshot_id)
 
 
+def propose_input(catalog: Catalog, name: str, path: Path) -> None:
+    """Add a raw table to a pipeline project's input file for review. Reviewed inputs never change."""
+    inputs = path.read_text().rstrip() if path.exists() else "{}"
+    if name in {item["id"] for item in json.loads(inputs).values()}:
+        raise ValueError(f"{name} is already in {path.name}")
+    table = name.rpartition(".")[2]
+    schema = json.loads(catalog.load_table(name).schema().model_dump_json())
+    # One line per column keeps the review readable.
+    columns = ",\n".join("        " + json.dumps(field) for field in schema.pop("fields"))
+    details = "".join(f"      {json.dumps(key)}: {json.dumps(value)},\n" for key, value in schema.items())
+    entry = (
+        f'  "{table}": {{\n    "id": "{name}",\n    "columns": "{"".join(part.capitalize() for part in table.split("_"))}",\n'
+        f'    "aliases": {{}},\n    "iceberg": {{\n{details}      "fields": [\n{columns}\n      ]\n    }}\n  }}'
+    )
+    before = inputs.removesuffix("}").rstrip()
+    path.write_text(before + (",\n" if before != "{" else "\n") + entry + "\n}\n")
+
+
 def resolve(catalog: Catalog, ref: Snapshot) -> Table:
     '''A replay must fail if the table was replaced or its snapshot expired.'''
     table = catalog.load_table(ref.table)
@@ -64,6 +83,7 @@ def fields(table: Table, ref: Snapshot) -> dict[str, str]:
         LongType: "int",
         BooleanType: "boolean",
         TimestamptzType: "instant",
+        FloatType: "double",
     }
     return {f.name: types.get(type(f.field_type), str(f.field_type)) for f in schema.fields}
 
@@ -114,3 +134,12 @@ def projection(
 def tables(binding: Binding) -> list[str]:
     '''Lookup tables need the same snapshot guarantees as primary sources.'''
     return sorted({t.table for source in binding.sources.values() for t in [source, *source.lookups]})
+
+
+def is_publication(name: str) -> bool:
+    '''A run also pins results of other pipelines. Only the remaining names are tables that a sync delivers.'''
+    return name.startswith((PUBLISHED, "link:"))
+
+
+def raw_tables(binding: Binding) -> list[str]:
+    return [name for name in tables(binding) if not is_publication(name)]

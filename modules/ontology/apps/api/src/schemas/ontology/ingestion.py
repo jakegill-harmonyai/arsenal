@@ -1,13 +1,13 @@
 """The public ingestion contract includes names and capabilities. Credentials stay local."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from ontology.connectors import FileFormat, FileResource
-from ontology.model import Model, Name, Snapshot
+from ontology.connectors import FileFormat, FileResource, Since
+from ontology.model import ColumnName, Model, Name, Snapshot
 from src.models.ontology.batches import ChangeBatch
 from src.models.ontology.extraction import ExtractionGroup
 from src.models.ontology.model import OntologySync, OntologySyncRun
@@ -42,7 +42,16 @@ class SyncWrite(BaseModel):
     resource: Name
     destination: Annotated[str, Field(pattern=r"^raw\.[a-z][a-z0-9_]{0,62}$")]
     interval_seconds: int | None = Field(default=None, ge=60, le=31536000, strict=True)
-    mode: Literal["replace"] = "replace"
+    # Append reads only the rows above the highest cursor it already holds. It never sees an earlier row change or disappear.
+    mode: Literal["replace", "append"] = "replace"
+    cursor: ColumnName | None = None
+    since: Since | None = None
+
+    @model_validator(mode="after")
+    def check_cursor(self) -> Self:
+        if (self.mode == "append") != (self.cursor is not None):
+            raise ValueError("Only an append sync has a cursor, and it requires one")
+        return self
 
 
 class SyncRunWrite(BaseModel):
@@ -50,6 +59,8 @@ class SyncRunWrite(BaseModel):
     request_id: UUID
     source_version: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
     complete_through: AwareDatetime | None = None
+    # Read every row of an append sync again.
+    reload: bool = False
 
 
 class BatchSummary(BaseModel):
@@ -107,7 +118,7 @@ class SyncRunRead(BaseModel):
 
 
 class SyncRead(SyncWrite):
-    mode: Literal["replace", "incremental"] = "replace"
+    mode: Literal["replace", "append", "incremental"] = "replace"
     extraction_group: str | None = Field(default=None, exclude_if=lambda v: v is None)
     connector: str
     next_due: datetime | None
@@ -135,7 +146,9 @@ class SyncRead(SyncWrite):
             last_success_at=last_success_at,
             format=resource["format"] if isinstance(resource, dict) else None,
             sheet=resource.get("sheet") if isinstance(resource, dict) else None,
-            mode="incremental" if batch else "replace",
+            mode="incremental" if batch else "append" if sync.cursor else "replace",
+            cursor=sync.cursor,
+            since=sync.since,
             latest_run=SyncRunRead.from_run(run, sync.name, batch) if run else None,
             name=sync.name,
             connection=sync.connection,

@@ -8,17 +8,19 @@ from fastapi import Depends, HTTPException
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from ontology.iceberg import tables
-from ontology.model import Binding, PipelineDefinition, Snapshot
+from ontology.iceberg import raw_tables, tables
+from ontology.model import PUBLISHED, Binding, PipelineDefinition, Snapshot
 from src.lib.db.session import DbSession
 from src.lib.installation import Installation, InstallationDep
-from src.models.ontology.model import OntologyBinding, OntologyRun
+from src.models.ontology.model import OntologyBinding, OntologyRefreshPolicy, OntologyRun
 from src.models.ontology.registry import OntologyRunKind as Kind
 from src.models.ontology.registry import OntologyRunStatus as Status
 from src.schemas.ontology.catalog import SnapshotRead
 from src.schemas.ontology.refresh import BindingSelection, RefreshBlocker, RefreshDecision, RefreshPolicyRead, RefreshPolicyStatus, RefreshPreview
 from src.services.ontology.ingestion.inventory import installed, sync_inventory
+from src.services.ontology.publication.pins import previous_results
 from src.services.ontology.publication.service import PublicationService, PublicationServiceDep
+from src.services.ontology.run.queue import chosen_parameters
 
 from .planner import RunEvidence, SourceState, Target, plan_refreshes, selected_inputs
 
@@ -41,6 +43,21 @@ def _evidence(run: OntologyRun) -> RunEvidence:
         {key: Snapshot.model_validate(pin) for key, pin in run.inputs.items()},
         Snapshot.model_validate(run.output) if run.output else None,
     )
+
+
+def upstream_policies(session: Session, installation: Installation, selected: dict[str, int]) -> dict[str, OntologyRefreshPolicy | None]:
+    """Find every pipeline the selected bindings read from, at any depth. One without a policy maps to nothing."""
+    found: dict[str, OntologyRefreshPolicy | None] = {}
+    pending = dict(selected)
+    while pending:
+        rows = session.scalars(select(OntologyBinding).where(OntologyBinding.catalog == installation.name, OntologyBinding.id.in_(pending.values())))
+        parents = {parent for row in rows for parent in installation.upstream(Binding(pipeline=row.pipeline, sources=row.sources)).values()}
+        parents -= selected.keys() | found.keys()
+        query = select(OntologyRefreshPolicy).where(OntologyRefreshPolicy.catalog == installation.name, OntologyRefreshPolicy.pipeline.in_(parents))
+        policies = {row.pipeline: row for row in session.scalars(query)}
+        found |= {parent: policies.get(parent) for parent in parents}
+        pending = {name: row.binding_id for name, row in policies.items()}
+    return found
 
 
 class RefreshService:
@@ -83,7 +100,7 @@ class RefreshService:
             current = {run.binding.pipeline: run for run in self.publications.get_current_runs(set(selected))}
         targets = self._targets(current, selected, active, managed=True)
         if sources is None:
-            sources = self.sources({table for target in targets.values() for table in tables(target.binding)})
+            sources = self.sources({table for target in targets.values() for table in raw_tables(target.binding)})
         for name, policy in policies.items():
             target = targets[name]
             blockers = list(target.blockers)
@@ -189,22 +206,32 @@ class RefreshService:
                 .order_by(OntologyRun.binding_id, OntologyRun.id.desc())
             )
         }
+        bindings = {name: Binding(pipeline=name, sources=row.sources) for name, row in selected.items()}
+        continued = {name.partition("@")[0] for name, binding in bindings.items() if binding.previous in tables(binding)}
+        history = previous_results(self.session, self.installation, continued)
         targets = {}
         for name, row in selected.items():
             blockers = []
+            binding = bindings[name]
             definition = PipelineDefinition.model_validate(row.pipeline_definition)
             if self.installation.pipeline_definitions.get(name) != definition:
                 if not managed:
                     raise HTTPException(409, f"Installed pipeline changed for {name}")
                 blockers.append(RefreshBlocker(reason="definition_changed", dependency=name))
-            keys = self.installation.link_input_keys(name)
-            endpoints = {keys[field]: parent for field, parent in self.installation.link_endpoints(name).items()}
+            if chosen := sorted(chosen_parameters(definition)):
+                # Nobody is there to choose a value when a policy starts the run.
+                blockers.extend(RefreshBlocker(reason="missing_parameter", dependency=item) for item in chosen)
+            for table in tables(binding):
+                if table.startswith(PUBLISHED) and not self.installation.producer(table):
+                    blockers.append(RefreshBlocker(reason="uninstalled_source", dependency=table))
+            endpoints = self.installation.upstream(binding)
+            links = set(self.installation.link_input_keys(name).values())
             run = current.get(name)
-            if run and run.binding_id == row.id and {key for key in run.inputs if key.startswith("link:")} != set(endpoints):
+            if run and run.binding_id == row.id and {key for key in run.inputs if key.startswith("link:")} != links:
                 if not managed:
                     raise HTTPException(409, f"Installed link endpoints changed for {name}")
                 blockers.append(RefreshBlocker(reason="definition_changed", dependency=name))
-            checked = row.id in verified and {key for key in verified[row.id] if key.startswith("link:")} == set(endpoints)
+            checked = row.id in verified and {key for key in verified[row.id] if key.startswith("link:")} == links
             if managed:
                 for parent in sorted(set(endpoints.values()) - selected.keys()):
                     blockers.append(RefreshBlocker(reason="missing_parent_policy", dependency=parent))
@@ -216,7 +243,7 @@ class RefreshService:
             last = stopped.get(row.id)
             targets[name] = Target(
                 binding_id=row.id,
-                binding=Binding(pipeline=name, sources=row.sources),
+                binding=binding,
                 endpoints=endpoints,
                 runtime_config=runtime.model_dump() if available else None,
                 publication=_evidence(run) if run else None,
@@ -224,6 +251,7 @@ class RefreshService:
                 stopped=_evidence(last) if last and (not run or last.id > run.id) else None,
                 verified=checked,
                 blockers=tuple(blockers),
+                history={PUBLISHED + key: ref for key, ref in history.items() if PUBLISHED + key == binding.previous and key in continued},
             )
         return targets
 

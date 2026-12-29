@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, joinedload
 
+from ontology import container
 from ontology.engines import can_resubmit
 from ontology.incremental import PriorResult, eligible
 from ontology.model import Binding, Run, Snapshot
@@ -75,8 +76,9 @@ class RunAttemptService:
             id=claim_id.hex,
             catalog=self.catalog,
             pipeline=binding.pipeline_definition,
-            binding=Binding(pipeline=binding.pipeline, sources=binding.sources),
+            binding=Binding(pipeline=binding.pipeline, sources=binding.sources).pinned(run.inputs),
             inputs=run.inputs,
+            parameters=run.parameters,
             runtime=run.runtime,
             engine=run.runtime_config["engine"],
             engine_version="pending",
@@ -85,8 +87,10 @@ class RunAttemptService:
         verify = None
         if run.kind == OntologyRunKind.REFRESH and eligible(manifest):
             prior = self._prior(run)
-        elif run.replay_of and self.db_session.get(PartialRefresh, run.replay_of):
-            verify = Snapshot.model_validate(self.db_session.get(OntologyRun, run.replay_of).output)
+        elif run.replay_of and (manifest.engine == "python" or self.db_session.get(PartialRefresh, run.replay_of)):
+            # Core cannot see whether code in an image repeats itself, so a replay has to show it.
+            original = self.db_session.get(OntologyRun, run.replay_of).output
+            verify = Snapshot.model_validate(original) if original else None
         attempt = RunAttempt(run.id, claim_id, run.attempt, manifest, run.runtime_config, run.ontology_revision, prior, verify)
         self.db_session.commit()
         return attempt
@@ -170,7 +174,10 @@ class RunAttemptService:
         if success and changed is not None:
             if affected is not None and attempt.prior:
                 self.db_session.add(PartialRefresh(run_id=attempt.run_id, base_run_id=attempt.prior.run_id, affected_keys=affected))
-            self.db_session.add_all(RunStep(run_id=attempt.run_id, node=node, rows=rows) for node, rows in attempt.manifest.rows.items())
+            samples = {node: sample.model_dump() for node, sample in attempt.manifest.samples.items()}
+            self.db_session.add_all(
+                RunStep(run_id=attempt.run_id, node=node, rows=rows, sample=samples.get(node)) for node, rows in attempt.manifest.rows.items()
+            )
             run = self.db_session.get(OntologyRun, attempt.run_id)
             if run.kind == OntologyRunKind.REFRESH and run.ontology_revision is not None:
                 self.db_session.execute(
@@ -193,11 +200,14 @@ class RunAttemptService:
 
     def _query_next_run(self) -> OntologyRun | None:
         '''Workers can claim queued or expired work without waiting on other claims.'''
+        # A run in an image waits for a worker that can start containers. Any worker can claim the rest.
+        engine = OntologyRun.runtime_config["engine"].astext
         return self.db_session.scalar(
             select(OntologyRun)
             .options(joinedload(OntologyRun.binding))
             .where(
                 OntologyRun.catalog == self.catalog,
+                True if container.available() else engine != "python",
                 or_(
                     (OntologyRun.status == OntologyRunStatus.QUEUED)
                     & or_(OntologyRun.retry_at.is_(None), OntologyRun.retry_at <= self._clock()),

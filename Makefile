@@ -4,11 +4,14 @@ export ANALYTICS_DIR EXPLORER_DIR
 
 .PHONY: test test-shell test-ontology test-registrar test-compatibility test-integration test-products
 
-test: test-compatibility test-shell test-ontology test-registrar test-mcp
+test: test-compatibility test-shell test-ontology test-pipelines test-registrar test-mcp
 
-.PHONY: test-mcp
+.PHONY: test-mcp test-pipelines
 test-mcp:
 	cd modules/mcp/apps/api && uv run --locked pytest -q
+
+test-pipelines:
+	cd modules/ontology/apps/sdk/pipelines && uv run --locked pytest -q
 
 test-shell:
 	$(MAKE) -C modules/shell test

@@ -1,20 +1,26 @@
-'''Execute the same mapping against pinned snapshots in DuckDB or Spark.'''
+'''Execute the same mapping against pinned snapshots in DuckDB, Spark or a pipeline's own image.'''
 
+import json
 import os
 from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Protocol
 
 import duckdb
+import pyarrow as pa
 from pyiceberg.catalog import Catalog
 
+from . import container
 from .iceberg import resolve
-from .model import DuckDB, Snapshot, Spark
+from .model import DuckDB, Python, Run, Runtime, Snapshot
 from .relational import DISTRIBUTED_SQL, LOCAL_SQL, SQLDialect
 
 
 def can_resubmit(engine: str) -> bool:
     """Only an in-process attempt has a known lifetime after losing its claim."""
-    return engine == "duckdb"
+    # A container reads staged files and reaches nothing else, so running it again is safe.
+    return engine in ("duckdb", "python")
 
 
 class Engine(Protocol):
@@ -58,6 +64,45 @@ class Local:
         table.append(reader)
 
 
+class Container(Local):
+    """DuckDB maps and checks the inputs and the result. The image does the work between them."""
+
+    def __init__(self, catalog: Catalog, db: duckdb.DuckDBPyConnection, config: Python, ask: container.Ask | None):
+        super().__init__(catalog, db)
+        self.config = config
+        self.ask = ask
+
+    def transform(self, run: Run, name: str) -> None:
+        """Hand over each mapped input as one Arrow file and read one back. Input names never become paths unchecked."""
+        with TemporaryDirectory() as folder:
+            inputs = Path(folder).resolve() / "inputs"
+            outputs = inputs.with_name("outputs")
+            inputs.mkdir()
+            outputs.mkdir()
+            present = [key for key in run.pipeline.inputs if key in run.binding.sources]
+            for key in present:
+                reader = self.db.sql(f'SELECT * FROM "{key}"').to_arrow_reader()
+                with pa.ipc.new_file(str(inputs / f"{key}.arrow"), reader.schema) as writer:
+                    for batch in reader:
+                        writer.write_batch(batch)
+            request = {"parameters": run.parameters, "absent": sorted(run.pipeline.inputs.keys() - set(present))}
+            (inputs / "request.json").write_text(json.dumps(request))
+            report = container.execute(run.pipeline.query, run.pipeline.name, run.id, self.config, inputs, outputs, self.ask)
+            path = outputs / "result.arrow"
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("The image did not return a result")
+            if report.rows.keys() != {step.id for step in run.pipeline.query.steps}:
+                raise ValueError("The image ran other steps than its definition declares")
+            with pa.memory_map(str(path)) as source:
+                self.db.register("_batches", pa.ipc.open_file(source).read_all())
+                try:
+                    self.db.execute(f'CREATE TEMP TABLE "{name}" AS SELECT * FROM _batches')
+                finally:
+                    self.db.unregister("_batches")
+        self.version = report.engine
+        run.rows, run.samples = report.rows, report.samples
+
+
 class Distributed:
     dialect = DISTRIBUTED_SQL
 
@@ -73,7 +118,7 @@ class Distributed:
 
     def scan(self, name, ref, columns):
         '''Spark reads the pinned version directly from Iceberg.'''
-        fields = ", ".join(f"`{c}`" for c in columns)
+        fields = ", ".join(map(self.dialect.quote, columns))
         query = f"SELECT {fields} FROM {self.qualified(ref.table)} VERSION AS OF {ref.snapshot_id}"
         self.session.sql(query).createOrReplaceTempView(name)
 
@@ -92,12 +137,13 @@ class Distributed:
 
 
 @contextmanager
-def connect(config: DuckDB | Spark, catalog: Catalog):
-    '''Both engines interpret timestamps in UTC.'''
-    if isinstance(config, DuckDB):
-        with duckdb.connect(config={"threads": config.threads}) as db:
+def connect(config: Runtime, catalog: Catalog, ask: container.Ask | None = None):
+    '''Every engine interprets timestamps in UTC.'''
+    if isinstance(config, (DuckDB, Python)):
+        threads = config.threads if isinstance(config, DuckDB) else config.cpus
+        with duckdb.connect(config={"threads": threads}) as db:
             db.execute("SET TimeZone = 'UTC'")
-            yield Local(catalog, db)
+            yield Local(catalog, db) if isinstance(config, DuckDB) else Container(catalog, db, config, ask)
     else:
         endpoint = os.getenv(config.endpoint_env)
         if not endpoint:

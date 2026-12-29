@@ -5,11 +5,12 @@ import logging
 from pyiceberg.catalog import Catalog
 from pyiceberg.exceptions import NoSuchTableError
 
+from .container import Ask
 from .engines import connect
 from .iceberg import pin, projection, resolve, validate_output
 from .incremental import PriorResult, difference
 from .mapping import Mapping
-from .model import DuckDB, Run, Snapshot, Spark
+from .model import Run, Runtime, Snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -17,18 +18,19 @@ logger = logging.getLogger(__name__)
 def execute_run(
     catalog: Catalog,
     run: Run,
-    config: DuckDB | Spark,
+    config: Runtime,
     *,
     endpoints: dict[str, Snapshot] | None = None,
     endpoint_columns: dict[str, str] | None = None,
     prior: PriorResult | None = None,
     verify: Snapshot | None = None,
+    ask: Ask | None = None,
 ) -> int | None:
     '''Only a validated Iceberg table can become a run result.'''
     columns = projection(catalog, run.pipeline, run.binding, run.inputs)
     target = f"derived.run_{run.id}"
     catalog.create_namespace_if_not_exists("derived")
-    with connect(config, catalog) as engine:
+    with connect(config, catalog, ask) as engine:
         run.engine_version = engine.version
         mapping = Mapping(engine)
         if prior:
@@ -41,6 +43,8 @@ def execute_run(
         if prior and engine.version != prior.engine_version:
             prior = None
         affected = mapping.execute(run, columns, target, prior)
+        # An image reports the versions it ran with only once it has run.
+        run.engine_version = engine.version
         output = pin(catalog, target)
         validate_output(catalog, output, run.pipeline.output)
         engine.scan("_candidate", output, list(run.pipeline.output.fields))
@@ -61,7 +65,7 @@ def execute_run(
             fields = ", ".join(map(mapping.q, run.pipeline.output.fields))
             for left, right in (("_expected", "_candidate"), ("_candidate", "_expected")):
                 if engine.first(f"SELECT 1 FROM ({difference(left, right, fields)}) mismatch LIMIT 1"):
-                    raise ValueError("Full replay differs from the incremental result")
+                    raise ValueError("Full replay differs from the original result")
         try:
             run.rows = mapping.count(run)
         except Exception:

@@ -6,6 +6,7 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ontology.model import PythonPlan
 from src.lib.db.session import DbSession
 from src.models.ontology.management import LinkOutput, ObjectOutput
 from src.models.ontology.model import OntologyBinding, OntologyRefreshPolicy, OntologyRun
@@ -145,13 +146,19 @@ class PipelineService:
         if spec:
             compiled = compile_stored(self.session, row, spec) if row else analyze(spec, definition.version)
         steps = compiled.steps if compiled else {}
+        plan = definition.query if isinstance(definition.query, PythonPlan) else None
         result = PipelineRead(
             definition=PipelineDefinition.from_model(definition, view.runtimes),
             spec=spec,
+            plan=plan,
             lineage=compiled.lineage if compiled else None,
             steps={
                 name: StepRead(fields=step.fields, nullable=sorted(step.nullable), key=step.key, lineage=step.lineage)
                 for name, step in steps.items()
+            }
+            | {
+                step.id: StepRead(fields=step.fields, nullable=[], key=definition.output.key if step.id == plan.output else None, lineage={})
+                for step in (plan.steps if plan else [])
             },
             compiler=row.compiler if row else None,
             fingerprint=row.fingerprint if row else digest(definition.model_dump()),

@@ -5,7 +5,8 @@ import json
 import sys
 from pathlib import Path
 
-from .iceberg import land
+from .container import install
+from .iceberg import land, propose_input
 from .model import Binding, PipelineDefinition, Runtimes
 from .runner import Runner
 
@@ -20,6 +21,9 @@ def parser() -> argparse.ArgumentParser:
     ingest = sub.add_parser("land", help="load one Parquet file into a new raw Iceberg table")
     ingest.add_argument("name", help="table name within the raw namespace")
     ingest.add_argument("file", type=Path)
+    propose = sub.add_parser("propose-input", help="add a raw table to a pipeline project's input file for review")
+    propose.add_argument("table", help="landed table, e.g. raw.orders")
+    propose.add_argument("file", type=Path, help="input file, e.g. contracts/raw.json")
     run = sub.add_parser("run", help="check and publish a full refresh")
     run.add_argument("pipeline_definition", type=Path, help="trusted pipeline definition")
     run.add_argument("binding", type=Path, help="field mapping")
@@ -35,6 +39,11 @@ def parser() -> argparse.ArgumentParser:
     show = sub.add_parser("show", help="read a bounded preview of the published result")
     show.add_argument("pipeline", help="versioned identifier, e.g. failures_by_site@1")
     show.add_argument("--limit", type=int, default=20)
+    image = sub.add_parser("install", help="write the pipeline definitions of a reviewed local image")
+    image.add_argument("image", help="local image tag")
+    image.add_argument("project", help="module:project inside the image")
+    image.add_argument("folder", type=Path, help="folder named by the registry's pipeline_definitions")
+    image.add_argument("pipelines", nargs="*", help="only these pipelines (default: all)")
     return cli
 
 
@@ -42,10 +51,16 @@ def main(argv=None) -> int:
     '''Commands return JSON on success and a nonzero exit status on failure.'''
     args = parser().parse_args(argv)
     try:
+        if args.command == "install":
+            print(json.dumps(install(args.image, args.project, args.folder, args.pipelines), indent=2))
+            return 0
         runtimes = Runtimes.load(args.runtimes) if args.runtimes else None
         runner = Runner(args.home, args.catalog, runtimes)
         if args.command == "land":
             print(land(runner.catalog, args.name, args.file).model_dump_json(indent=2))
+        elif args.command == "propose-input":
+            propose_input(runner.catalog, args.table, args.file)
+            print(json.dumps({"added": args.table}))
         elif args.command == "preview":
             print(json.dumps(runner.read(runner.get(args.id), 20).to_pylist(), default=str, indent=2))
         elif args.command == "history":

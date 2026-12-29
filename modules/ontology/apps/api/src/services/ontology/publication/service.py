@@ -1,8 +1,8 @@
 '''Read validated snapshots and navigate installed object relationships.'''
 
 import json
-from contextlib import contextmanager
 from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import Depends, HTTPException

@@ -74,12 +74,14 @@ class IngestionService:
             raise HTTPException(404, "Unknown connection or resource")
         if isinstance(config, FileConnection) and body.interval_seconds is not None:
             raise HTTPException(422, "Files refresh on upload")
+        if isinstance(config, FileConnection) and (body.cursor or body.since):
+            raise HTTPException(422, "Only a SQL sync can select rows")
         if body.destination in self.installation.tables or self.installation.catalog.table_exists(body.destination):
             raise HTTPException(409, "Destination already exists")
         row = self.session.scalar(
             insert(OntologySync)
             .values(
-                **body.model_dump(exclude={"mode"}),
+                **body.model_dump(mode="json", exclude={"mode"}),
                 catalog=self.catalog,
                 owner=uuid4(),
                 definition=definition(config, body.resource),
@@ -103,6 +105,7 @@ class IngestionService:
         *,
         source_version: int | None = None,
         complete_through: datetime | None = None,
+        reload: bool = False,
     ) -> SyncRunRead:
         sync = self.session.scalar(select(OntologySync).where(OntologySync.catalog == self.catalog, OntologySync.name == name).with_for_update())
         if sync is None:
@@ -115,6 +118,8 @@ class IngestionService:
             raise HTTPException(409, "The installed resource changed")
         if (data is not None) != isinstance(self.installation.connections[sync.connection], FileConnection):
             raise HTTPException(422, "File syncs require an upload and SQL syncs require a run request")
+        if reload and not sync.cursor:
+            raise HTTPException(422, "Every run of this sync already reads all rows")
         if (source_version is None) != (complete_through is None):
             raise HTTPException(422, "Supply both source_version and complete_through")
         digest = hashlib.sha256(data).hexdigest() if data is not None else None
@@ -129,6 +134,7 @@ class IngestionService:
                 digest=digest,
                 file_name=label if data is not None and label.isprintable() and label not in ("", ".", "..") else None,
                 file_size=len(data) if data is not None else None,
+                reload=reload,
                 status=OntologyRunStatus.QUEUED,
             )
             .on_conflict_do_nothing()
@@ -141,7 +147,7 @@ class IngestionService:
             )
             if run is None:
                 raise HTTPException(409, "A refresh is already active for this sync")
-            if run.sync_id != sync.id or run.digest != digest:
+            if (run.sync_id, run.digest, run.reload) != (sync.id, digest, reload):
                 raise HTTPException(409, "Request ID already used for a different refresh")
             prior = self.session.execute(
                 select(SourceVersion.version, SyncCoverage.complete_through)

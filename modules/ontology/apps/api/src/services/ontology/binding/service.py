@@ -30,23 +30,23 @@ class BindingService:
 
     # region Core - Bindings
 
-    def _default_runtime(self) -> str:
+    def _default_runtime(self, definition: PipelineDefinition) -> str:
         try:
-            return self.catalog.installation.runtimes.selection()
+            return self.catalog.installation.runtimes.selection(pipeline=definition)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
     def get_binding_validation(self, body: BindingWrite) -> BindingValidationRead:
         '''Report required columns and unbound optional inputs without saving a revision.'''
         definition = self.catalog.get_pipeline_definition(body.pipeline)
-        runtime = body.runtime or self._default_runtime()
+        runtime = body.runtime or self._default_runtime(definition)
         self.catalog.get_runtime(runtime, definition)
         binding = Binding.model_validate(body.model_dump(exclude={"runtime"}))
         inputs, columns = self.catalog.get_input_projection(binding, definition)
         return BindingValidationRead(
             columns=columns,
             inputs={name: SnapshotRead.to_snapshot_read(ref) for name, ref in inputs.items()},
-            unavailable_inputs=sorted(definition.inputs.keys() - binding.sources.keys()),
+            unavailable_inputs=sorted(definition.inputs.keys() - binding.pinned(inputs).sources.keys()),
         )
 
     def query_binding_preview(self, body: BindingPreviewWrite) -> BindingPreviewRead:
@@ -57,6 +57,8 @@ class BindingService:
             raise HTTPException(422, "Select an input mapped in this binding")
         binding = Binding(pipeline=body.pipeline, sources=body.sources)
         inputs, columns = self.catalog.get_input_projection(binding, definition)
+        if source.table not in inputs:
+            raise HTTPException(409, "This pipeline has no previous result yet")
         preview = BindingPreview(self.catalog.installation.catalog, inputs, columns)
         try:
             rows, truncated = preview.query_rows(body.input, source, body.limit)
@@ -67,10 +69,10 @@ class BindingService:
     def append_binding(self, body: BindingWrite) -> BindingRead:
         '''Save the exact mapping and pipeline definition that passed validation.'''
         # Resolve once. A future change to the deployment default cannot redirect a saved binding.
-        if body.runtime is None:
-            body = body.model_copy(update={"runtime": self._default_runtime()})
-        self.get_binding_validation(body)
         definition = self.catalog.get_pipeline_definition(body.pipeline)
+        if body.runtime is None:
+            body = body.model_copy(update={"runtime": self._default_runtime(definition)})
+        self.get_binding_validation(body)
         if body.pipeline in self.catalog.installation.managed:
             active_id(self.db_session, self.name, shared=True)
             require_active(self.db_session, self.name, definition)

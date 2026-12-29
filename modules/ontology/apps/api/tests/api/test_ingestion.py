@@ -161,6 +161,57 @@ def test_sql_schedule(client, sources, tmp_path, monkeypatch):
     assert upload(client).status_code == 422
 
 
+def test_only_new_rows(client, sources, tmp_path, monkeypatch):
+    path = tmp_path / "erp.db"
+    monkeypatch.setenv("LOCAL_READ_URL", f"sqlite:///{path}")
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE production_orders(id integer, name text, made date)")
+        db.execute("INSERT INTO production_orders VALUES (1, 'Seal', '2019-12-31'), (2, 'Valve', '2020-01-01')")
+    selection = {"mode": "append", "cursor": "id", "since": {"column": "made", "day": "2020-01-01"}}
+    register(client, "orders", "local", **selection)
+    assert selection.items() <= client.get(SYNCS).json()[0].items()
+    first = finish(client, sources, submit_sql(client))
+    assert first["row_count"] == 1
+    assert finish(client, sources, submit_sql(client))["output"] == first["output"]
+
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE production_orders SET name = 'Pump' WHERE id = 2")
+        db.execute("INSERT INTO production_orders VALUES (3, 'Gauge', '2024-05-06'), (4, 'Hose', '2018-05-06')")
+    # The worker stops after Iceberg accepted the new row but before the ledger did.
+    assert submit_sql(client).status_code == 202
+    lost = worker.claim(sources)
+    worker._prepare(sources, lost).commit_transaction()
+    assert worker._finish(lost, None, "Worker stopped")
+    assert client.get(SOURCE).json()["snapshot"] == first["output"]
+    added = finish(client, sources, submit_sql(client))
+    assert added["row_count"] == 2
+    rows = client.get(SOURCE, params={"preview_limit": 3}).json()["preview"]["rows"]
+    assert {(row["id"], row["name"]) for row in rows} == {(2, "Valve"), (3, "Gauge")}
+
+    again = finish(client, sources, client.post(f"{SYNCS}/orders/runs", json={"request_id": str(uuid4()), "reload": True}))
+    rows = client.get(SOURCE, params={"preview_limit": 3}).json()["preview"]["rows"]
+    assert again["row_count"] == 2 and {row["name"] for row in rows} == {"Pump", "Gauge"}
+
+
+def test_new_rows_need_a_growing_number(client, sources, tmp_path, monkeypatch):
+    body = {"name": "orders", "connection": "local", "resource": "orders", "destination": "raw.delivery"}
+    assert client.post(SYNCS, json={**body, "mode": "append"}).status_code == 422
+    assert client.post(SYNCS, json={**body, "cursor": "id"}).status_code == 422
+    files = {**body, "connection": "uploads", "resource": "checks"}
+    assert client.post(SYNCS, json={**files, "mode": "append", "cursor": "id"}).status_code == 422
+    path = tmp_path / "erp.db"
+    monkeypatch.setenv("LOCAL_READ_URL", f"sqlite:///{path}")
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE production_orders(id integer, name text)")
+        db.execute("INSERT INTO production_orders VALUES (1, 'Seal')")
+    register(client, "orders", "local", mode="append", cursor="name")
+    assert "must be a number" in finish(client, sources, submit_sql(client), "failed")["error"]
+    other = {**body, "name": "lots", "destination": "raw.lots", "mode": "append", "cursor": "missing"}
+    assert client.post(SYNCS, json=other).status_code == 201
+    run = finish(client, sources, client.post(f"{SYNCS}/lots/runs", json={"request_id": str(uuid4())}), "failed")
+    assert run["error"] == "Unknown source columns ['missing']"
+
+
 def test_postgres_full_refresh(client, sources, monkeypatch):
     monkeypatch.setenv("ERP_READ_URL", os.environ["DATABASE_URL"])
     with get_engine().begin() as db:

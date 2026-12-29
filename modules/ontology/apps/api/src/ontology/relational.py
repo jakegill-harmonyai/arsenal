@@ -12,6 +12,7 @@ class SQLDialect:
     delimiter: str
     string: str
     timestamp: str
+    clock: str
     match: str = "regexp_full_match"
     fail: str = "error"
 
@@ -40,8 +41,8 @@ class SparkSQL(SQLDialect):
         return super().literal(value)
 
 
-LOCAL_SQL = SQLDialect('"', "VARCHAR", "TIMESTAMPTZ")
-DISTRIBUTED_SQL = SparkSQL("`", "STRING", "TIMESTAMP", "regexp_like", "raise_error")
+LOCAL_SQL = SQLDialect('"', "VARCHAR", "TIMESTAMPTZ", "TIMESTAMP")
+DISTRIBUTED_SQL = SparkSQL("`", "STRING", "TIMESTAMP", "TIMESTAMP_NTZ", "regexp_like", "raise_error")
 
 
 def _steps(

@@ -6,17 +6,20 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException
 from pyiceberg.exceptions import NoSuchTableError
+from sqlalchemy.orm import Session
 
 from ontology import model
-from ontology.iceberg import fields, pin, projection, resolve, tables
-from ontology.model import Binding, DuckDB, Snapshot, Spark
+from ontology.iceberg import fields, pin, projection, raw_tables, resolve, tables
+from ontology.model import PUBLISHED, Binding, Runtime, Snapshot
+from src.lib.db.session import get_engine
 from src.lib.installation import Installation, InstallationDep
 from src.schemas.ontology.catalog import LinkType, ObjectType, PipelineDefinition, RuntimeRead, SnapshotRead, SourcePreviewRead, SourceRead
 from src.services.ontology.ingestion.inventory import managed_inputs, registered_sources
+from src.services.ontology.publication.pins import previous_results, published_inputs
 
 
 class CatalogService:
-    '''Expose installed pipelines, runtimes and raw Iceberg tables.'''
+    '''Expose installed pipelines, runtimes, raw Iceberg tables and published results.'''
 
     def __init__(self, installation: Installation):
         self.installation = installation
@@ -34,11 +37,18 @@ class CatalogService:
     def managed(self) -> dict[str, Snapshot]:
         return managed_inputs(self.installation)
 
+    @cached_property
+    def published(self) -> dict[str, Snapshot]:
+        '''The current result of every installed pipeline that has one.'''
+        names = {item.name for item in self.installation.pipeline_definitions.values() if item.identifier not in self.installation.retired}
+        with Session(get_engine()) as session:
+            return {PUBLISHED + name: snapshot for name, snapshot in previous_results(session, self.installation, names).items()}
+
     def get_sources(self) -> list[str]:
-        return list(dict.fromkeys([*self.installation.tables, *self.managed]))
+        return list(dict.fromkeys([*self.installation.tables, *self.managed, *sorted(self.published)]))
 
     def _pin(self, table: str) -> Snapshot:
-        return self.managed.get(table) or pin(self.installation.catalog, table)
+        return self.managed.get(table) or self.published.get(table) or pin(self.installation.catalog, table)
 
     def get_object_types(self) -> dict[str, ObjectType]:
         return self.installation.types
@@ -59,7 +69,7 @@ class CatalogService:
             raise HTTPException(404, "Unknown pipeline")
         return definition
 
-    def get_runtime(self, name: str, pipeline: model.PipelineDefinition) -> DuckDB | Spark:
+    def get_runtime(self, name: str, pipeline: model.PipelineDefinition) -> Runtime:
         '''The selected runtime must be configured and supported by the pipeline.'''
         try:
             config = self.installation.runtimes.resolve(name, pipeline)
@@ -95,20 +105,30 @@ class CatalogService:
         if self.get_pipeline_definition(binding.pipeline) != definition:
             raise HTTPException(409, "The installed pipeline definition changed. Install a new version and register a new binding")
         available = registered_sources(self.installation) if replay else set(self.get_sources())
-        if set(tables(binding)) - available:
+        if set(raw_tables(binding)) - available:
             raise HTTPException(422, "Every source and lookup must be registered in this installation")
+        if unknown := [name for name in tables(binding) if name.startswith(PUBLISHED) and not self.installation.producer(name)]:
+            raise HTTPException(422, f"No installed pipeline publishes {', '.join(unknown)}")
 
-    def get_inputs(self, binding: Binding, definition: model.PipelineDefinition) -> dict[str, Snapshot]:
-        inputs, _ = self.get_input_projection(binding, definition)
+    def get_inputs(self, binding: Binding, definition: model.PipelineDefinition, *, restart: bool = False) -> dict[str, Snapshot]:
+        inputs, _ = self.get_input_projection(binding, definition, restart=restart)
         return inputs
 
-    def get_input_projection(self, binding: Binding, definition: model.PipelineDefinition) -> tuple[dict[str, Snapshot], dict[str, list[str]]]:
+    def _published(self, binding: Binding, restart: bool) -> dict[str, Snapshot]:
+        if not any(name.startswith(PUBLISHED) for name in tables(binding)):
+            return {}
+        with Session(get_engine()) as session:
+            return published_inputs(session, self.installation, binding, restart=restart)
+
+    def get_input_projection(
+        self, binding: Binding, definition: model.PipelineDefinition, *, restart: bool = False
+    ) -> tuple[dict[str, Snapshot], dict[str, list[str]]]:
         '''Validate every referenced column against the snapshots selected for this run.'''
         self.refuse_uninstalled_binding(binding, definition)
         try:
             binding.check(definition)
-            inputs = {name: self._pin(name) for name in tables(binding)}
-            columns = projection(self.installation.catalog, definition, binding, inputs)
+            inputs = {name: self._pin(name) for name in raw_tables(binding)} | self._published(binding, restart)
+            columns = projection(self.installation.catalog, definition, binding.pinned(inputs), inputs)
         except NoSuchTableError as error:
             raise HTTPException(409, "Registered source table unavailable") from error
         except ValueError as error:

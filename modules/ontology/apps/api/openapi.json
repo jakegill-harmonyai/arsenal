@@ -7875,19 +7875,31 @@
         "properties": {
           "fields": {
             "patternProperties": {
-              "^[a-z][a-z0-9_]*$": {
-                "type": "string",
-                "enum": [
-                  "string",
-                  "int",
-                  "instant",
-                  "boolean",
-                  "decimal"
+              "^[^\\x00-\\x1f]+$": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "string",
+                      "int",
+                      "instant",
+                      "boolean",
+                      "decimal"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "timestamp",
+                      "date",
+                      "double"
+                    ]
+                  }
                 ]
               }
             },
             "propertyNames": {
-              "maxLength": 63
+              "maxLength": 128
             },
             "type": "object",
             "title": "Fields"
@@ -7909,8 +7921,8 @@
           "key": {
             "items": {
               "type": "string",
-              "maxLength": 63,
-              "pattern": "^[a-z][a-z0-9_]*$"
+              "maxLength": 128,
+              "pattern": "^[^\\x00-\\x1f]+$"
             },
             "type": "array",
             "minItems": 1,
@@ -7919,8 +7931,8 @@
           "nullable": {
             "items": {
               "type": "string",
-              "maxLength": 63,
-              "pattern": "^[a-z][a-z0-9_]*$"
+              "maxLength": 128,
+              "pattern": "^[^\\x00-\\x1f]+$"
             },
             "type": "array",
             "title": "Nullable",
@@ -8325,20 +8337,20 @@
         "properties": {
           "at": {
             "type": "string",
-            "maxLength": 63,
-            "pattern": "^[a-z][a-z0-9_]*$",
+            "maxLength": 128,
+            "pattern": "^[^\\x00-\\x1f]+$",
             "title": "At"
           },
           "start": {
             "type": "string",
-            "maxLength": 63,
-            "pattern": "^[a-z][a-z0-9_]*$",
+            "maxLength": 128,
+            "pattern": "^[^\\x00-\\x1f]+$",
             "title": "Start"
           },
           "end": {
             "type": "string",
-            "maxLength": 63,
-            "pattern": "^[a-z][a-z0-9_]*$",
+            "maxLength": 128,
+            "pattern": "^[^\\x00-\\x1f]+$",
             "title": "End"
           }
         },
@@ -8668,14 +8680,14 @@
           },
           "match": {
             "patternProperties": {
-              "^[a-z][a-z0-9_]*$": {
+              "^[^\\x00-\\x1f]+$": {
                 "type": "string",
-                "maxLength": 63,
-                "pattern": "^[a-z][a-z0-9_]*$"
+                "maxLength": 128,
+                "pattern": "^[^\\x00-\\x1f]+$"
               }
             },
             "propertyNames": {
-              "maxLength": 63
+              "maxLength": 128
             },
             "type": "object",
             "minProperties": 1,
@@ -8683,14 +8695,14 @@
           },
           "columns": {
             "patternProperties": {
-              "^[a-z][a-z0-9_]*$": {
+              "^[^\\x00-\\x1f]+$": {
                 "type": "string",
-                "maxLength": 63,
-                "pattern": "^[a-z][a-z0-9_]*$"
+                "maxLength": 128,
+                "pattern": "^[^\\x00-\\x1f]+$"
               }
             },
             "propertyNames": {
-              "maxLength": 63
+              "maxLength": 128
             },
             "type": "object",
             "minProperties": 1,
@@ -9828,7 +9840,8 @@
               "type": "string",
               "enum": [
                 "duckdb",
-                "spark"
+                "spark",
+                "python"
               ]
             },
             "type": "array",
@@ -9958,6 +9971,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PipelineSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PythonPlan"
               },
               {
                 "type": "null"
@@ -10925,6 +10948,139 @@
         ],
         "title": "PublishedRun"
       },
+      "PythonPlan": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "pattern": "^([a-z0-9][a-z0-9._:/-]*@)?sha256:[0-9a-f]{64}$",
+            "title": "Image"
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][\\w.]*:[A-Za-z_]\\w*$",
+            "title": "Project"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PythonStep"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Steps"
+          },
+          "output": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Output"
+          },
+          "parameters": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]*$": {
+                "type": "string",
+                "enum": [
+                  "date",
+                  "datetime",
+                  "int",
+                  "str"
+                ]
+              }
+            },
+            "propertyNames": {
+              "maxLength": 63
+            },
+            "type": "object",
+            "title": "Parameters"
+          },
+          "defaults": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]*$": {
+                "type": "string",
+                "const": "today"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 63
+            },
+            "type": "object",
+            "title": "Defaults"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "image",
+          "project",
+          "steps",
+          "output"
+        ],
+        "title": "PythonPlan",
+        "description": "A reviewed image and the steps it declares. The code runs only inside that image."
+      },
+      "PythonStep": {
+        "properties": {
+          "operation": {
+            "type": "string",
+            "const": "python",
+            "title": "Operation"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Id"
+          },
+          "inputs": {
+            "items": {
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Inputs"
+          },
+          "fields": {
+            "patternProperties": {
+              "^[^\\x00-\\x1f]+$": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 128
+            },
+            "type": "object",
+            "title": "Fields"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "operation",
+          "id",
+          "inputs"
+        ],
+        "title": "PythonStep"
+      },
       "QuantityKind": {
         "properties": {
           "canonical_unit": {
@@ -11126,7 +11282,8 @@
               "paused",
               "expired_input",
               "definition_changed",
-              "missing_parent_policy"
+              "missing_parent_policy",
+              "missing_parameter"
             ],
             "title": "Reason"
           },
@@ -12192,6 +12349,13 @@
             "type": "object",
             "title": "Inputs"
           },
+          "parameters": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Parameters"
+          },
           "extractions": {
             "additionalProperties": {
               "type": "integer"
@@ -12411,6 +12575,23 @@
             "type": "string",
             "format": "uuid",
             "title": "Request Id"
+          },
+          "parameters": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]*$": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 63
+            },
+            "type": "object",
+            "title": "Parameters"
+          },
+          "restart": {
+            "type": "boolean",
+            "title": "Restart",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -12443,6 +12624,29 @@
           "configured"
         ],
         "title": "RuntimeRead"
+      },
+      "Since": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Column"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "column",
+          "day"
+        ],
+        "title": "Since",
+        "description": "Leave out rows dated before this day, such as years an application never uses."
       },
       "SnapshotRead": {
         "properties": {
@@ -12477,14 +12681,14 @@
           },
           "columns": {
             "patternProperties": {
-              "^[a-z][a-z0-9_]*$": {
+              "^[^\\x00-\\x1f]+$": {
                 "type": "string",
-                "maxLength": 63,
-                "pattern": "^[a-z][a-z0-9_]*$"
+                "maxLength": 128,
+                "pattern": "^[^\\x00-\\x1f]+$"
               }
             },
             "propertyNames": {
-              "maxLength": 63
+              "maxLength": 128
             },
             "type": "object",
             "minProperties": 1,
@@ -12505,7 +12709,8 @@
           "table",
           "columns"
         ],
-        "title": "Source"
+        "title": "Source",
+        "description": "A raw table, or the published result of another pipeline. A pipeline that names itself reads its previous result."
       },
       "SourceDelivery": {
         "properties": {
@@ -13189,10 +13394,34 @@
             "type": "string",
             "enum": [
               "replace",
+              "append",
               "incremental"
             ],
             "title": "Mode",
             "default": "replace"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^[^\\x00-\\x1f]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Since"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "extraction_group": {
             "anyOf": [
@@ -13479,6 +13708,11 @@
               }
             ],
             "title": "Complete Through"
+          },
+          "reload": {
+            "type": "boolean",
+            "title": "Reload",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -13528,9 +13762,35 @@
           },
           "mode": {
             "type": "string",
-            "const": "replace",
+            "enum": [
+              "replace",
+              "append"
+            ],
             "title": "Mode",
             "default": "replace"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^[^\\x00-\\x1f]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Since"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,

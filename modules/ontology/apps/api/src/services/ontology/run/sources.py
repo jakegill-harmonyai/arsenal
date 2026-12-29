@@ -5,6 +5,7 @@ from collections import defaultdict
 from sqlalchemy import and_, insert, literal, select, tuple_
 from sqlalchemy.orm import Session
 
+from ontology.iceberg import is_publication
 from ontology.model import Snapshot
 from src.models.ontology.batches import ChangeBatch, PartialRefresh, RunStep
 from src.models.ontology.extraction import ExtractionPart
@@ -16,7 +17,7 @@ from src.schemas.ontology.sources import PinnedSource, SourceVersionRead
 
 def run_detail(session: Session, run: OntologyRun) -> RunDetailRead:
     """Preserve the original export identity across subsequent deliveries and replays."""
-    pins = [(name, ref["uuid"], ref["snapshot_id"]) for name, ref in run.inputs.items() if not name.startswith("link:")]
+    pins = [(name, ref["uuid"], ref["snapshot_id"]) for name, ref in run.inputs.items() if not is_publication(name)]
     exports = {}
     batches = {}
     if pins:
@@ -64,7 +65,7 @@ def pin_sources(session: Session, run_id: int, catalog: str, inputs: dict[str, S
             )
         )
         return
-    pins = {name: ref for name, ref in inputs.items() if not name.startswith("link:")}
+    pins = {name: ref for name, ref in inputs.items() if not is_publication(name)}
     if not pins:
         return
     # Select all definitions and matching declarations in one PostgreSQL statement.

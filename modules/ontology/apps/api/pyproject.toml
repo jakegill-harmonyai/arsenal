@@ -5,21 +5,10 @@ name = "shipyard-ontology"
 version = "0.1.0"
 description = "Spoke-local mapping and publication of Iceberg datasets"
 requires-python = ">=3.13,<3.14"
+# The data model needs only these. The pipeline toolkit installs it inside each pipeline image.
 dependencies = [
-    "fastapi>=0.141.1",
-    "uvicorn>=0.34",
-    "psycopg[binary]>=3.2",
-    "sqlalchemy>=2.0.51,<2.1",
-    "duckdb>=2.0.1,<2.1",
-    "pyarrow>=26,<27",
-    "pyiceberg[pyarrow,sql-sqlite]>=0.12,<0.13",
     "pydantic>=2.11,<3",
     "pyyaml>=6,<7",
-    "pymssql>=2.3.5,<3",
-    "pymysql[rsa]>=1.1.2,<2",
-    "openpyxl>=3.1.5,<4",
-    "defusedxml>=0.7.1,<1",
-    "dlt[parquet,sql-database]>=1.33,<2",
 ]
 
 [project.optional-dependencies]
@@ -29,7 +18,25 @@ spark = ["pyspark-client>=4.1,<4.2"]
 ontology = "ontology.cli:main"
 
 [dependency-groups]
+service = [
+    "fastapi>=0.141.1",
+    "uvicorn>=0.34",
+    "psycopg[binary]>=3.2",
+    "sqlalchemy>=2.0.51,<2.1",
+    "duckdb>=2.0.1,<2.1",
+    "pyarrow>=26,<27",
+    "pyiceberg[pyarrow,sql-sqlite]>=0.12,<0.13",
+    "pymssql>=2.3.5,<3",
+    "pymysql[rsa]>=1.1.2,<2",
+    "openpyxl>=3.1.5,<4",
+    "defusedxml>=0.7.1,<1",
+    "dlt[parquet,sql-database]>=1.33,<2",
+    "requests>=2.32,<3",
+]
 dev = ["httpx>=0.28", "pytest>=8.4", "ruff>=0.12"]
+
+[tool.uv]
+default-groups = ["service", "dev"]
 
 [build-system]
 requires = ["uv_build>=0.9,<0.14"]
