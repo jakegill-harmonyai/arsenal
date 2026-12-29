@@ -53,7 +53,7 @@ Choose **what changes to move** separately from **when to move them**. A schedul
 | Pull incremental changes | The source exposes a durable change position or ordered change log. | Record the checkpoint after a durable commit. Include edits and deletes. An increasing record ID alone misses corrections. |
 | Consume change data capture (CDC) | Updates arrive frequently and a source can emit committed inserts, updates and deletes. | Deduplicate retries, detect gaps, recompute affected groups and support a full rebuild after a missing interval. |
 
-Ontology currently [refreshes complete results](../../modules/ontology/README.md#operational-limits). Incremental ingestion and CDC are [planned options](../../modules/ontology/PLAN.md#2-ingestion-and-replay). Even with incremental ingestion, Ontology can initially recompute the complete result from the updated inputs.
+Ontology currently [refreshes complete results](../../modules/ontology/README.md#operational-limits). A sync can [load only new rows](../../modules/ontology/docs/connectors.md#load-only-new-rows) from a table that only gains rows. Reading changed rows and CDC are [planned options](../../modules/ontology/PLAN.md#2-ingestion-and-replay). Even with incremental ingestion, Ontology can initially recompute the complete result from the updated inputs.
 
 **Refresh triggers.** Start with an explicit refresh request. A schedule or polling a source revision can bound the delay before new work starts. A future source event can signal that an export is ready. A separate publication event could tell an open dashboard that a newer result exists. It would carry identifiers, and the dashboard would read through HTTP. Products need no background synchronization worker.
 

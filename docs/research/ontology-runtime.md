@@ -28,6 +28,12 @@ The same inspection report can use DuckDB for a small refresh and Spark for a hi
 
 Install a runtime once and submit many runs against it. Keep temporary Spark pods in a dedicated compute namespace so the Shipyard agent can continue managing the declared workloads independently. Upgrade the runtime through a Shipyard revision. Pin active runs to their resolved release and drain them before retiring it.
 
+### A Python pipeline in the spoke
+
+**Decision, 29 December 2026.** Kubernetes runs the image of a [pipeline written in Python](../../modules/ontology/README.md#pipelines-written-in-python). The service checks and stages the inputs, and validates the result before publishing it. The image gets no network, credentials or access to the service.
+
+The Kubernetes runner is not built yet. The service can start these images only with Docker, for development on one machine. A customer's local setup must not shape how Ontology runs pipelines.
+
 ### Current implementation gap
 
 Shipyard's [release constraints](https://github.com/jakegill-harmonyai/shipyard/blob/main/docs/deployment-policy.md#compatibility) check specific product versions on direct workload dependencies. Once packaged, a Spark product can satisfy a direct dependency. The current release schema cannot express a choice among compatible engines. Keep a pipeline's optional compute dependency scoped to that pipeline. Making the ontology service itself depend on Spark would block local-only deployments.

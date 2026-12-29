@@ -29,6 +29,6 @@ A quality report assigns inspections to plants using a second file of production
 
 The ERP cancels order B2 at revision 5. An older update arrives in the next export.
 
-1. Send the cancellation with its order number and revision. Check the committed position under **Pipelines → Connections**.
+1. Send the cancellation with its order number and revision. Check the committed position under **Pipelines → Connections**, in the connection that delivers the order.
 2. Deliver the next export normally. The worker records the older revision and keeps B2 cancelled. The delivery history shows how many changes applied.
 3. Check the affected report. Replay its run to verify that a full rebuild from the same inputs gives the same result.

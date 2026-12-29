@@ -38,7 +38,7 @@ The proposed [connector model](../research/ontology-connectors.md#connector-mode
 
 The [batch orchestration plan](../research/ontology-orchestration.md) keeps sync schedules separate from pipeline refresh policies. Once a raw checkpoint advances, the spoke can identify the affected outputs and wait for any upstream publications they require. FDEs configure this through the backend. The UI explains the resulting decisions.
 
-Shipyard checks software dependencies and delivers workloads. The agent reports workload health to the hub. The shell presents the applications in one workspace. Ontology and the applications evaluate business data requirements inside the spoke. Customer records, credentials, assignments and runtime queries stay there.
+Shipyard checks software dependencies and delivers workloads. Kubernetes runs them, and it will also run the images of [pipelines written in Python](../../modules/ontology/README.md#pipelines-written-in-python). The agent reports workload health to the hub. The shell presents the applications in one workspace. Ontology and the applications evaluate business data requirements inside the spoke. Customer records, credentials, assignments and runtime queries stay there.
 
 ## Datasets and the ontology
 
@@ -48,13 +48,13 @@ A dataset answers a question at a particular grain. The ontology describes busin
 | --- | --- | --- |
 | Object type | One inspection, identified by its reference, with a completion time | Ontology → Object types → Inspection |
 | Link type | A production lot and a gauge used to inspect it | Ontology → Link types → Inspected With |
-| Dataset | One row per site with counts of failed inspections and failed checks | [Pipelines → Datasets](http://127.0.0.1:5391/ontology/pipelines?view=datasets) → Failures by site → View schema |
+| Dataset | One row per site with counts of failed inspections and failed checks | [Ontology → Datasets](http://127.0.0.1:5391/ontology?section=Datasets) → Failures by site → View schema |
 
 The site key identifies a row in that report. Creating a Site object type would require its own identity and definition. The report's measures belong to its columns. Analytics can query them through the semantic catalog, and another application can consume the same publication.
 
 A dataset may draw on ontology facts, additional sources or both. For example, a future pipeline could join inspections to an ERP shift calendar to calculate failures by shift. That dependency belongs in lineage. The current [factory pipeline](../../modules/ontology/apps/api/examples/inspections.yaml) reads mapped ERP inputs directly. Reading a published object set as a pipeline input remains future work.
 
-[Foundry](https://www.palantir.com/docs/foundry/pipeline-builder/navigation) groups datasets, object types and link types as distinct pipeline outputs. [C3 AI](https://docs.c3.ai/docs/platform/8.12/topic/di-data-map-transform-source) distinguishes source schemas from application entity types. Our two views keep dataset inspection in Pipelines and business definitions in Ontology.
+[Foundry](https://www.palantir.com/docs/foundry/pipeline-builder/navigation) groups datasets, object types and link types as distinct pipeline outputs. [C3 AI](https://docs.c3.ai/docs/platform/8.12/topic/di-data-map-transform-source) distinguishes source schemas from application entity types. Our Ontology view lists both, with datasets kept apart from the business definitions. The Pipelines view shows how each output is built.
 
 ## Contracts
 

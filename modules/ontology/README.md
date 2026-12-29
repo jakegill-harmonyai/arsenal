@@ -324,6 +324,47 @@ The planned [application data model](../../docs/architecture/ontology.md#contrac
 
 Existing raw Iceberg tables can be bound directly. To create a new raw table from one Parquet file, run `uv run ontology land invoices ./invoices.parquet`. This creates `raw.invoices` and refuses to replace an existing table. Supply complete, mutually consistent source extracts. Snapshot selection is per table and does not coordinate concurrent upstream writes.
 
+### Pipelines written in Python
+
+A definition's `query` can also be a Python plan. The [pipeline SDK](apps/sdk/pipelines/README.md) writes it from typed Polars transforms. It names one image by digest, the project inside it, and each step with its inputs, columns and description. The image runs on the `python` engine.
+
+1. Build an image whose entry point is the SDK's `execute` module and which contains the project. Pass `--provenance=false` to `docker build`. Docker's build record holds the time, and would give unchanged code a new version on every build.
+2. Install its pipelines. `uv run ontology install orders:local project:project definitions` writes one file per pipeline to the folder that the registry's `pipeline_definitions` names. An installed version never changes. A pipeline whose image differs gets the next version. Restart the API and worker to read the files, and keep the images for replay.
+3. Add a runtime for them.
+
+```yaml
+installed:
+  image:
+    engine: python
+    cpus: 2
+    memory_gb: 2
+    seconds: 300
+```
+
+4. Bind and run them through the same endpoints as any other pipeline.
+
+**Kubernetes runs the image in a deployed spoke**, as it runs the platform's own services. That runner is [not built yet](PLAN.md#5-compute-runtimes-and-performance). The current one calls `docker` and is only for development on one machine. Only a worker with `docker` on its `PATH` takes these runs, so in a deployed spoke they stay queued. Never add Docker or its socket to the platform's worker.
+
+The worker checks and stages the bound columns as Arrow files, then starts the image with no network, a read-only root and those files alone. `seconds` limits the image's own work and excludes time spent waiting for a model. The worker applies the usual output checks before it publishes. The first rows and the row count of every step are saved with the run.
+
+| Input name | Binds to |
+| --- | --- |
+| `raw_orders` | `raw.orders`, a loaded source table |
+| `dataset_materials` | `published.materials`, the current result of the pipeline that produces `materials` |
+| `previous_materials` | `published.materials` read by its own producer. Empty on the first run, or when the run asks for `"restart": true` |
+
+A run pins the exact upstream run or snapshot behind each input, and a replay reads the same ones. Declared parameters are supplied under `parameters` when a run is submitted and saved with it. The service fills `refreshed_at` itself. A date parameter that defaults to `today` takes the UTC day the run was submitted unless the request supplies one. A refresh policy cannot supply any other parameter and reports `missing_parameter`.
+
+Transforms can [ask a language model](apps/sdk/pipelines/README.md#ask-a-language-model). Name the provider in the registry and set the key on the worker only.
+
+```yaml
+models:
+  provider: openrouter
+  key_env: OPENROUTER_API_KEY
+```
+
+Each answer is saved in PostgreSQL under its model, prompt, answer type and question, and is never asked for again. Its row names the model that answered, which can be one of the pipeline's fallbacks. A run whose model cannot be reached is retried later and continues from the answers it already has. A replay needs no key.
+
 ### CLI publication and replay
 
 The runner pins the UUID and snapshot ID of each input. It checks types, non-null fields, unique keys, references and lookup coverage. The executor writes a fresh candidate under `derived.run_<id>`. The runner verifies the persisted schema and keys before marking the run successful in SQLite. The current result is the most recently started successful primary run for a catalog and pipeline version. A failure or replay leaves the current result unchanged.
@@ -374,6 +415,6 @@ The opt-in checks write sample runs to the specified test home. Seed Fleet and M
 
 ## Operational limits
 
-The service uses full refreshes and stores one Iceberg candidate per attempt. [Automatic execution](docs/refresh-planning.md#enable-automatic-execution) defaults to off. The worker accepts `ONTOLOGY_REFRESH_ON_CHANGE=1` and `ONTOLOGY_REFRESH_INTERVAL=1` independently. When enabled, the worker submits approved policies against committed checkpoints and current endpoint publications through the same queue as manual runs. The worker renews a 90-second lease every 30 seconds. Local lease recovery and [delayed retries](docs/refresh-planning.md#retry-and-restart-behavior) share a limit of three attempts. Ambiguous remote jobs require operator review. A deterministic execution failure requires an explicit new request. A later successful submission remains current if an older worker finishes late. Cancellation prevents publication and leaves the candidate eligible for later cleanup. The CLI's synchronous SQLite history remains independent of PostgreSQL.
+Each run computes its complete result and stores one Iceberg candidate per attempt. [Automatic execution](docs/refresh-planning.md#enable-automatic-execution) defaults to off. The worker accepts `ONTOLOGY_REFRESH_ON_CHANGE=1` and `ONTOLOGY_REFRESH_INTERVAL=1` independently. When enabled, the worker submits approved policies against committed checkpoints and current endpoint publications through the same queue as manual runs. The worker renews a 90-second lease every 30 seconds. Local lease recovery and [delayed retries](docs/refresh-planning.md#retry-and-restart-behavior) share a limit of three attempts. Ambiguous remote jobs require operator review. A deterministic execution failure requires an explicit new request. A later successful submission remains current if an older worker finishes late. Cancellation prevents publication and leaves the candidate eligible for later cleanup. The CLI's synchronous SQLite history remains independent of PostgreSQL.
 
 Retain all referenced snapshots and the ledger together. Cleanup, incremental ingestion, schema upgrades, external job termination, production access controls, Shipyard provisioning, product integration and application write-back are tracked in the [plan](PLAN.md).

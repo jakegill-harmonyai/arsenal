@@ -69,13 +69,25 @@ curl -fsS "$api/syncs/plant_orders/runs" -H 'Content-Type: application/json' \
 
 For periodic SQL reads, include `"interval_seconds": 900` when registering the sync. The first run is due immediately. The minimum interval is 60 seconds. The worker coalesces missed intervals and skips overlap. Files refresh only on upload.
 
+### Load only new rows
+
+A table that only ever gains rows, such as posted invoices, need not be read whole each time. Register its sync with `"mode": "append"` and a `cursor`, a column whose value grows with every new row.
+
+```sh
+curl -fsS "$api/syncs" -H 'Content-Type: application/json' \
+  -d '{"name":"invoice_lines","connection":"toledo_erp","resource":"invoice_lines","destination":"raw.invoice_lines",
+       "mode":"append","cursor":"id","since":{"column":"posted_on","day":"2020-01-01"}}'
+```
+
+Each run reads the rows above the highest cursor it already holds. The optional `since` leaves out rows before a first day. A row that changes or disappears after it was read goes unnoticed, so submit a run with `"reload": true` to read everything again.
+
 ## Coordinated exports
 
 When a pipeline needs orders and lots from the same point in time, register both syncs without independent schedules. Follow the [extraction group workflow](consistent-ingestion.md#management-api) to schedule a shared SQL read or submit a coordinated set of files. The first complete group makes its inputs eligible for new runs. Existing publications and replays retain their original snapshots.
 
 ## Incremental delivery
 
-For an unscheduled, independent source, land a complete baseline first. A producer with an ordered change feed can then [submit change batches](consistent-ingestion.md#producer-api) through the API. The worker keeps a journal in Iceberg. In **Pipelines → Connections**, select the resource to inspect its delivery mode, last committed position and individual batch outcomes.
+For an unscheduled, independent source, land a complete baseline first. A producer with an ordered change feed can then [submit change batches](consistent-ingestion.md#producer-api) through the API. The worker keeps a journal in Iceberg. In **Pipelines → Connections**, open the connection and select the resource to inspect its delivery mode, last committed position and individual batch outcomes.
 
 ## Runtime and recovery
 

@@ -25,6 +25,7 @@ Platform source lives in `modules/`. Each module follows the same `apps/` layout
 | `apps/sdk/` | Public interfaces. Shell provides the TypeScript hosting SDK. Ontology packages its Python SDKs separately. |
 | [`apps/sdk/application/`](modules/ontology/apps/sdk/application/README.md) | Applications read published data through their Contract. |
 | [`apps/sdk/management/`](modules/ontology/apps/sdk/management/) | FDEs configure Ontology, run pipelines and manage application Contracts through Registrar. |
+| [`apps/sdk/pipelines/`](modules/ontology/apps/sdk/pipelines/README.md) | FDEs write pipelines in Python with typed Polars transforms. |
 
 Run Docker Bake from the repository root. Run module-specific Compose and Make commands from the module root. Run uv in `apps/api/` and npm in `apps/web/`. Ontology and Registrar build separate images from those directories. Shell builds a single image from its [module Dockerfile](modules/shell/Dockerfile).
 
